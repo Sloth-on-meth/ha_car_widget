@@ -98,9 +98,19 @@ class Prefs(context: Context) {
         get() = sp.getString("s_error", "") ?: ""
         set(v) = sp.edit().putString("s_error", v).apply()
     /** Target state of an in-flight command ("locked"/"unlocked"), or "" when idle. */
+    /** Expires on its own, so a deferred/killed worker can never leave a spinner stuck. */
     var pending: String
-        get() = sp.getString("s_pending", "") ?: ""
-        set(v) = sp.edit().putString("s_pending", v).apply()
+        get() = if (pendingAge() < PENDING_MAX_MS) rawPending() else ""
+        set(v) = sp.edit()
+            .putString("s_pending", v)
+            .putLong("s_pending_at", if (v.isEmpty()) 0L else System.currentTimeMillis())
+            .apply()
+    /** Target of a command that timed out without the worker resolving it, else "". */
+    val stalePending: String
+        get() = if (pendingAge() >= PENDING_MAX_MS) rawPending() else ""
+    /** How long ago the stale command was sent. */
+    fun pendingAge() = System.currentTimeMillis() - sp.getLong("s_pending_at", 0L)
+    private fun rawPending() = sp.getString("s_pending", "") ?: ""
     /** True while a door-open command waits for the switch to confirm. */
     var doorPending: Boolean
         // Auto-expires after 30 s so a killed worker can't leave the spinner stuck.
@@ -148,6 +158,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("vibrate", v).apply()
 
     companion object {
+        const val PENDING_MAX_MS = 150_000L
         private const val CAR = "speedy_gonyaris"
         const val DEFAULT_LOCK = "lock.${CAR}_door_lock"
         const val DEFAULT_FUEL = "sensor.${CAR}_fuel_level"

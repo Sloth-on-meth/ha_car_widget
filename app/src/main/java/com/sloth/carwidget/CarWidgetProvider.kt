@@ -25,12 +25,17 @@ class CarWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_REFRESH -> CarWorker.run(context)
+            ACTION_REDRAW -> {
+                redrawAll(context)
+                CarWorker.run(context)
+            }
             ACTION_LOCK -> command(context, CarWorker.ACTION_LOCK)
             ACTION_UNLOCK -> command(context, CarWorker.ACTION_UNLOCK)
             ACTION_DOOR -> {
                 val p = Prefs(context)
                 if (p.doorPending) return
                 p.doorPending = true
+                redrawAt(context, 32_000)
                 p.result = ""
                 redrawAll(context)
                 Feedback.vibrate(context, Feedback.Kind.TAP)
@@ -44,6 +49,7 @@ class CarWidgetProvider : AppWidgetProvider() {
         const val ACTION_LOCK = "com.sloth.carwidget.LOCK"
         const val ACTION_UNLOCK = "com.sloth.carwidget.UNLOCK"
         const val ACTION_DOOR = "com.sloth.carwidget.DOOR"
+        const val ACTION_REDRAW = "com.sloth.carwidget.REDRAW"
 
         private const val GREEN = 0xFF4CAF50.toInt()
         private const val ORANGE = 0xFFFF9800.toInt()
@@ -57,6 +63,20 @@ class CarWidgetProvider : AppWidgetProvider() {
             Feedback.vibrate(context, Feedback.Kind.TAP)
             redrawAll(context)
             CarWorker.run(context, action)
+            redrawAt(context, Prefs.PENDING_MAX_MS + 2_000)
+        }
+
+        /**
+         * Backstop alarm that fires even in Doze: redraws once the pending state has
+         * expired, so the spinner disappears even if WorkManager never runs.
+         */
+        fun redrawAt(context: Context, delayMs: Long) {
+            val am = context.getSystemService(android.app.AlarmManager::class.java)
+            am.setAndAllowWhileIdle(
+                android.app.AlarmManager.ELAPSED_REALTIME,
+                android.os.SystemClock.elapsedRealtime() + delayMs,
+                broadcast(context, ACTION_REDRAW, 9)
+            )
         }
 
         fun redrawAll(context: Context) {

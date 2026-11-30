@@ -17,6 +17,13 @@ class CarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
             CarWidgetProvider.redrawAll(ctx)
             return Result.success()
         }
+        // A command whose checks never ran (Doze, no network, app killed): resolve it now.
+        prefs.stalePending.takeIf { it.isNotEmpty() }?.let { target ->
+            val recent = prefs.pendingAge() < 10 * 60_000
+            prefs.pending = ""
+            cancelPolls(ctx)
+            if (recent) fail(if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm")
+        }
         if (!prefs.isConfigured) {
             CarWidgetProvider.redrawAll(ctx)
             return Result.success()
@@ -197,7 +204,7 @@ class CarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
         const val ACTION_UNLOCK = "unlock"
         const val ACTION_DOOR = "door"
         private const val PERIODIC = "car_periodic"
-        private val POLLS = listOf(10L, 25L, 45L, 90L)
+        private val POLLS = listOf(10L, 25L, 45L, 90L, 130L)
 
         private val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -211,8 +218,8 @@ class CarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
         }
 
         private fun refreshLater(context: Context, seconds: Long) {
+            // No network constraint: if offline the poll fails fast instead of waiting forever.
             val req = OneTimeWorkRequestBuilder<CarWorker>()
-                .setConstraints(net)
                 .setInitialDelay(seconds, TimeUnit.SECONDS)
                 .setInputData(workDataOf(KEY_FINAL to (seconds == POLLS.last())))
                 .addTag("car_poll")
