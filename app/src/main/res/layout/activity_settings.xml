@@ -73,7 +73,7 @@
             android:id="@+id/mobile_data"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Use mobile data when Wi-Fi is slow (needs an external HA URL)" />
+            android:text="Always use mobile data, even on Wi-Fi (needs an external HA URL)" />
 
         <CheckBox
             android:id="@+id/sound"

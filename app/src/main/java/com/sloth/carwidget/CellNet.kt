@@ -23,9 +23,6 @@ object CellNet {
     private var latch = CountDownLatch(1)
     @Volatile private var network: Network? = null
 
-    /** Set when mobile data beat Wi-Fi; until then we skip Wi-Fi's head start. */
-    @Volatile var preferUntil = 0L
-
     private val release = Runnable {
         synchronized(lock) {
             callback?.let { runCatching { cm?.unregisterNetworkCallback(it) } }

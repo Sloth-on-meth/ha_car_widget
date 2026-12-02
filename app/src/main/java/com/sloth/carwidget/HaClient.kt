@@ -5,16 +5,12 @@ import android.net.Network
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 /**
  * Minimal Home Assistant REST client.
  *
- * With [context] + [useMobileData], while on Wi-Fi every request gets a short head start on
- * Wi-Fi and is then also sent over mobile data; the first answer wins. All calls we make
- * (read state, lock, unlock, door turn_on) are safe to send twice.
+ * With [context] + [useMobileData], requests go over mobile data even while the phone is on
+ * Wi-Fi (bad home Wi-Fi far from the router); Wi-Fi is only used if mobile data is unavailable.
  */
 class HaClient(
     private val baseUrl: String,
@@ -67,30 +63,13 @@ class HaClient(
     private fun request(method: String, path: String, body: String?): String {
         val ctx = context
         if (ctx == null || !useMobileData || !CellNet.onWifi(ctx)) return single(null, method, path, body)
-
-        val results = LinkedBlockingQueue<Result<String>>()
-        thread { results.put(runCatching { single(null, method, path, body) }) }
-
-        // Wi-Fi gets a head start, unless mobile data recently had to rescue us.
-        val headStart = if (System.currentTimeMillis() < CellNet.preferUntil) 0L else HEAD_START_MS
-        val first = if (headStart > 0) results.poll(headStart, TimeUnit.MILLISECONDS) else null
-        if (first?.isSuccess == true) return first.getOrThrow()
-
-        thread {
-            results.put(runCatching {
-                val net = CellNet.get(ctx) ?: throw RuntimeException("No mobile data")
-                single(net, method, path, body).also {
-                    CellNet.preferUntil = System.currentTimeMillis() + 60_000
-                }
-            })
+        // On Wi-Fi: go over mobile data; only fall back to Wi-Fi if mobile data isn't there.
+        val net = CellNet.get(ctx) ?: return single(null, method, path, body)
+        return try {
+            single(net, method, path, body)
+        } catch (e: java.io.IOException) {
+            single(null, method, path, body)
         }
-        var lastError = first?.exceptionOrNull()
-        repeat(if (first == null) 2 else 1) {
-            val r = results.poll(40, TimeUnit.SECONDS) ?: return@repeat
-            if (r.isSuccess) return r.getOrThrow()
-            lastError = r.exceptionOrNull()
-        }
-        throw lastError ?: RuntimeException("HA: timed out")
     }
 
     private fun single(network: Network?, method: String, path: String, body: String?): String {
@@ -120,9 +99,5 @@ class HaClient(
         } finally {
             conn.disconnect()
         }
-    }
-
-    companion object {
-        private const val HEAD_START_MS = 1_500L
     }
 }
