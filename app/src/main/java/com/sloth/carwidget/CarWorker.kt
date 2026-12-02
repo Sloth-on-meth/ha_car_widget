@@ -28,7 +28,7 @@ class CarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
             CarWidgetProvider.redrawAll(ctx)
             return Result.success()
         }
-        val client = HaClient(prefs.baseUrl, prefs.token)
+        val client = HaClient(prefs.baseUrl, prefs.token, applicationContext, prefs.useMobileData)
         val action = inputData.getString(KEY_ACTION)
 
         if (action == ACTION_DOOR) {

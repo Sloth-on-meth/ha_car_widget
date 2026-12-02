@@ -150,6 +150,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("s_nagged", false)
         set(v) = sp.edit().putBoolean("s_nagged", v).apply()
 
+    /** Also send requests over mobile data when on (possibly bad) Wi-Fi. */
+    var useMobileData: Boolean
+        get() = sp.getBoolean("mobile_data", true)
+        set(v) = sp.edit().putBoolean("mobile_data", v).apply()
+
     var sound: Boolean
         get() = sp.getBoolean("sound", true)
         set(v) = sp.edit().putBoolean("sound", v).apply()

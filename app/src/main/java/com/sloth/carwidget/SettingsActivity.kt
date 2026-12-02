@@ -46,6 +46,7 @@ class SettingsActivity : Activity() {
         val driving = findViewById<EditText>(R.id.driving_entity)
         val nag = findViewById<CheckBox>(R.id.nag)
         val nagMinutes = findViewById<EditText>(R.id.nag_minutes)
+        val mobile = findViewById<CheckBox>(R.id.mobile_data)
         val sound = findViewById<CheckBox>(R.id.sound)
         val vibrate = findViewById<CheckBox>(R.id.vibrate)
         val status = findViewById<TextView>(R.id.status)
@@ -57,6 +58,7 @@ class SettingsActivity : Activity() {
         range.setText(prefs.rangeEntity)
         alerts.setText(prefs.alertEntities.joinToString("\n"))
         confirm.isChecked = prefs.confirmUnlock
+        mobile.isChecked = prefs.useMobileData
         sound.isChecked = prefs.sound
         tripNotify.isChecked = prefs.tripNotify
         trips.setText(prefs.tripEntity)
@@ -78,6 +80,7 @@ class SettingsActivity : Activity() {
             prefs.rangeEntity = range.text.toString()
             prefs.alertEntities = alerts.text.lines()
             prefs.confirmUnlock = confirm.isChecked
+            prefs.useMobileData = mobile.isChecked
             prefs.sound = sound.isChecked
             prefs.tripNotify = tripNotify.isChecked
             prefs.tripEntity = trips.text.toString()
@@ -97,7 +100,7 @@ class SettingsActivity : Activity() {
             status.text = "Testing…"
             Thread {
                 val msg = try {
-                    val c = HaClient(prefs.baseUrl, prefs.token)
+                    val c = HaClient(prefs.baseUrl, prefs.token, this, prefs.useMobileData)
                     val l = c.getState(prefs.lockEntity)
                     val f = c.getState(prefs.fuelEntity)
                     val r = c.getState(prefs.rangeEntity)

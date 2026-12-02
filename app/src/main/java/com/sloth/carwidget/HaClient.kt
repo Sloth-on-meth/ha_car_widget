@@ -1,11 +1,27 @@
 package com.sloth.carwidget
 
+import android.content.Context
+import android.net.Network
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
-/** Minimal Home Assistant REST client. */
-class HaClient(private val baseUrl: String, private val token: String) {
+/**
+ * Minimal Home Assistant REST client.
+ *
+ * With [context] + [useMobileData], while on Wi-Fi every request gets a short head start on
+ * Wi-Fi and is then also sent over mobile data; the first answer wins. All calls we make
+ * (read state, lock, unlock, door turn_on) are safe to send twice.
+ */
+class HaClient(
+    private val baseUrl: String,
+    private val token: String,
+    private val context: Context? = null,
+    private val useMobileData: Boolean = false,
+) {
 
     data class EntityState(
         val state: String,
@@ -49,11 +65,41 @@ class HaClient(private val baseUrl: String, private val token: String) {
     }
 
     private fun request(method: String, path: String, body: String?): String {
-        val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
+        val ctx = context
+        if (ctx == null || !useMobileData || !CellNet.onWifi(ctx)) return single(null, method, path, body)
+
+        val results = LinkedBlockingQueue<Result<String>>()
+        thread { results.put(runCatching { single(null, method, path, body) }) }
+
+        // Wi-Fi gets a head start, unless mobile data recently had to rescue us.
+        val headStart = if (System.currentTimeMillis() < CellNet.preferUntil) 0L else HEAD_START_MS
+        val first = if (headStart > 0) results.poll(headStart, TimeUnit.MILLISECONDS) else null
+        if (first?.isSuccess == true) return first.getOrThrow()
+
+        thread {
+            results.put(runCatching {
+                val net = CellNet.get(ctx) ?: throw RuntimeException("No mobile data")
+                single(net, method, path, body).also {
+                    CellNet.preferUntil = System.currentTimeMillis() + 60_000
+                }
+            })
+        }
+        var lastError = first?.exceptionOrNull()
+        repeat(if (first == null) 2 else 1) {
+            val r = results.poll(40, TimeUnit.SECONDS) ?: return@repeat
+            if (r.isSuccess) return r.getOrThrow()
+            lastError = r.exceptionOrNull()
+        }
+        throw lastError ?: RuntimeException("HA: timed out")
+    }
+
+    private fun single(network: Network?, method: String, path: String, body: String?): String {
+        val url = URL(baseUrl + path)
+        val conn = (network?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
         try {
             conn.requestMethod = method
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 20_000
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 15_000
             conn.setRequestProperty("Authorization", "Bearer $token")
             conn.setRequestProperty("Content-Type", "application/json")
             if (body != null) {
@@ -74,5 +120,9 @@ class HaClient(private val baseUrl: String, private val token: String) {
         } finally {
             conn.disconnect()
         }
+    }
+
+    companion object {
+        private const val HEAD_START_MS = 1_500L
     }
 }
