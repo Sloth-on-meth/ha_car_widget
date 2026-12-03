@@ -95,20 +95,24 @@ class SettingsActivity : Activity() {
             prefs.vibrate = vibrate.isChecked
         }
 
+        status.text = "Last widget refresh: " + prefs.lastRun.ifEmpty { "never" }
+
         findViewById<Button>(R.id.test).setOnClickListener {
             save()
             status.text = "Testing…"
             Thread {
+                val t0 = System.currentTimeMillis()
                 val msg = try {
                     val c = HaClient(prefs.baseUrl, prefs.token, this, prefs.useMobileData)
                     val l = c.getState(prefs.lockEntity)
                     val f = c.getState(prefs.fuelEntity)
                     val r = c.getState(prefs.rangeEntity)
-                    "OK: ${l.state}, fuel ${f.state}${f.unit}, range ${r.state} ${r.unit}"
+                    val secs = (System.currentTimeMillis() - t0) / 1000.0
+                    "OK via ${c.via} in ${"%.1f".format(secs)} s: ${l.state}, fuel ${f.state}${f.unit}, range ${r.state} ${r.unit}"
                 } catch (e: Exception) {
                     "Failed: ${e.message ?: e.javaClass.simpleName}"
                 }
-                runOnUiThread { status.text = msg }
+                runOnUiThread { status.text = msg + "\n\nLast widget refresh: " + prefs.lastRun.ifEmpty { "never" } }
             }.start()
         }
 

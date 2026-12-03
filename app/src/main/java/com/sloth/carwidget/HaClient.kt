@@ -19,6 +19,10 @@ class HaClient(
     private val useMobileData: Boolean = false,
 ) {
 
+    /** Which network the last request actually went over ("mobile" / "Wi-Fi" / "default"). */
+    @Volatile var via = ""
+        private set
+
     data class EntityState(
         val state: String,
         val unit: String,
@@ -62,22 +66,31 @@ class HaClient(
 
     private fun request(method: String, path: String, body: String?): String {
         val ctx = context
-        if (ctx == null || !useMobileData || !CellNet.onWifi(ctx)) return single(null, method, path, body)
-        // On Wi-Fi: go over mobile data; only fall back to Wi-Fi if mobile data isn't there.
-        val net = CellNet.get(ctx) ?: return single(null, method, path, body)
-        return try {
-            single(net, method, path, body)
-        } catch (e: java.io.IOException) {
-            single(null, method, path, body)
+        if (ctx == null || !useMobileData || !CellNet.onWifi(ctx)) {
+            via = "default"
+            return single(null, method, path, body)
         }
+        // On Wi-Fi: go over mobile data; fall back to Wi-Fi quickly if it isn't there or fails.
+        val net = CellNet.get(ctx)
+        if (net != null) {
+            try {
+                return single(net, method, path, body, connectMs = 5_000).also { via = "mobile" }
+            } catch (e: java.io.IOException) {
+                CellNet.markUnavailable()
+            }
+        }
+        via = "Wi-Fi"
+        return single(null, method, path, body)
     }
 
-    private fun single(network: Network?, method: String, path: String, body: String?): String {
+    private fun single(
+        network: Network?, method: String, path: String, body: String?, connectMs: Int = 8_000,
+    ): String {
         val url = URL(baseUrl + path)
         val conn = (network?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
         try {
             conn.requestMethod = method
-            conn.connectTimeout = 8_000
+            conn.connectTimeout = connectMs
             conn.readTimeout = 15_000
             conn.setRequestProperty("Authorization", "Bearer $token")
             conn.setRequestProperty("Content-Type", "application/json")

@@ -72,11 +72,18 @@ class CarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, p
             POLLS.forEach { refreshLater(ctx, it) }
         }
 
+        val started = System.currentTimeMillis()
+        val time = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(started))
         try {
             fetch(client)
             prefs.error = ""
+            prefs.lastRun = String.format(
+                java.util.Locale.getDefault(), "%s via %s, %.1f s",
+                time, client.via, (System.currentTimeMillis() - started) / 1000.0
+            )
         } catch (e: Exception) {
             prefs.error = e.message ?: e.javaClass.simpleName
+            prefs.lastRun = "$time failed: ${prefs.error}"
         }
 
         checkPending()

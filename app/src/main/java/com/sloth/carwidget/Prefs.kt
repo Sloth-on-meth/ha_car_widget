@@ -155,6 +155,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mobile_data", true)
         set(v) = sp.edit().putBoolean("mobile_data", v).apply()
 
+    /** Diagnostics shown in settings: "14:02:11 via mobile, 2.1 s" or the error. */
+    var lastRun: String
+        get() = sp.getString("s_last_run", "") ?: ""
+        set(v) = sp.edit().putString("s_last_run", v).apply()
+
     var sound: Boolean
         get() = sp.getBoolean("sound", true)
         set(v) = sp.edit().putBoolean("sound", v).apply()

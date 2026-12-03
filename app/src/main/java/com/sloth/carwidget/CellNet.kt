@@ -22,6 +22,8 @@ object CellNet {
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var latch = CountDownLatch(1)
     @Volatile private var network: Network? = null
+    /** After mobile data failed to come up, don't wait for it again until this time. */
+    @Volatile private var unavailableUntil = 0L
 
     private val release = Runnable {
         synchronized(lock) {
@@ -38,7 +40,8 @@ object CellNet {
     }
 
     /** Returns the mobile-data network, waiting up to [waitMs] for it to come up; null if unavailable. */
-    fun get(context: Context, waitMs: Long = 6_000): Network? {
+    fun get(context: Context, waitMs: Long = 3_000): Network? {
+        if (System.currentTimeMillis() < unavailableUntil) return null
         val l: CountDownLatch
         synchronized(lock) {
             main.removeCallbacks(release)
@@ -67,6 +70,13 @@ object CellNet {
             l = latch
         }
         l.await(waitMs, TimeUnit.MILLISECONDS)
-        return network
+        val n = network
+        if (n == null) markUnavailable()
+        return n
+    }
+
+    /** Mobile data didn't come up or didn't work: use Wi-Fi without waiting for 2 minutes. */
+    fun markUnavailable() {
+        unavailableUntil = System.currentTimeMillis() + 120_000
     }
 }
