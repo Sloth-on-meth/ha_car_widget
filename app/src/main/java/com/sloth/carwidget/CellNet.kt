@@ -40,7 +40,7 @@ object CellNet {
     }
 
     /** Returns the mobile-data network, waiting up to [waitMs] for it to come up; null if unavailable. */
-    fun get(context: Context, waitMs: Long = 3_000): Network? {
+    fun get(context: Context, waitMs: Long = 4_000): Network? {
         if (System.currentTimeMillis() < unavailableUntil) return null
         val l: CountDownLatch
         synchronized(lock) {
@@ -77,6 +77,6 @@ object CellNet {
 
     /** Mobile data didn't come up or didn't work: use Wi-Fi without waiting for 2 minutes. */
     fun markUnavailable() {
-        unavailableUntil = System.currentTimeMillis() + 120_000
+        unavailableUntil = System.currentTimeMillis() + 30_000
     }
 }

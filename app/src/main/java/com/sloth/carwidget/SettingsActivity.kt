@@ -97,6 +97,25 @@ class SettingsActivity : Activity() {
 
         status.text = "Last widget refresh: " + prefs.lastRun.ifEmpty { "never" }
 
+        // Battery optimisation (Samsung "sleeping apps" etc.) kills background refreshes.
+        val battery = findViewById<Button>(R.id.battery)
+        fun updateBattery() {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val ok = pm.isIgnoringBatteryOptimizations(packageName)
+            battery.isEnabled = !ok
+            battery.text = if (ok) "Background running allowed ✓" else "Let the widget run in the background"
+        }
+        updateBattery()
+        battery.setOnClickListener {
+            runCatching {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                )
+            }
+        }
+        batteryCheck = ::updateBattery
+
         findViewById<Button>(R.id.test).setOnClickListener {
             save()
             status.text = "Testing…"
@@ -119,11 +138,19 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.save).setOnClickListener {
             save()
             CarWorker.schedulePeriodic(this)
-            CarWorker.run(this)
+            val app = applicationContext
+            CarRepo.exec.execute { runCatching { CarRepo.refresh(app) } }
             CarWidgetProvider.redrawAll(this)
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) setResult(RESULT_OK, result())
             finish()
         }
+    }
+
+    private var batteryCheck: (() -> Unit)? = null
+
+    override fun onResume() {
+        super.onResume()
+        batteryCheck?.invoke()
     }
 
     private fun result() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)

@@ -18,28 +18,52 @@ class CarWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
         redrawAll(context)
         CarWorker.schedulePeriodic(context)
-        CarWorker.run(context)
+        inBackground(context) { CarRepo.refresh(it) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_REFRESH -> CarWorker.run(context)
+            ACTION_REFRESH -> {
+                Feedback.vibrate(context, Feedback.Kind.TAP)
+                inBackground(context) { CarRepo.refresh(it) }
+            }
             ACTION_REDRAW -> {
                 redrawAll(context)
-                CarWorker.run(context)
+                inBackground(context) { CarRepo.refresh(it) }
             }
-            ACTION_LOCK -> command(context, CarWorker.ACTION_LOCK)
-            ACTION_UNLOCK -> command(context, CarWorker.ACTION_UNLOCK)
+            ACTION_REDRAW_ONLY -> redrawAll(context)
+            ACTION_LOCK, ACTION_UNLOCK -> {
+                val locking = intent.action == ACTION_LOCK
+                markPending(context, locking)
+                inBackground(context) { CarRepo.lock(it, locking) }
+            }
             ACTION_DOOR -> {
                 val p = Prefs(context)
                 if (p.doorPending) return
                 p.doorPending = true
-                redrawAt(context, 32_000)
                 p.result = ""
                 redrawAll(context)
+                redrawAt(context, 32_000, onlyRedraw = true)
                 Feedback.vibrate(context, Feedback.Kind.TAP)
-                CarWorker.run(context, CarWorker.ACTION_DOOR)
+                inBackground(context) { CarRepo.door(it) }
+            }
+        }
+    }
+
+    /**
+     * Run straight away on our own thread (not WorkManager, which may delay it), keeping the
+     * receiver alive via goAsync() while it runs.
+     */
+    private fun inBackground(context: Context, block: (Context) -> Unit) {
+        val pending = goAsync()
+        val app = context.applicationContext
+        CarRepo.exec.execute {
+            try {
+                block(app)
+            } catch (_: Throwable) {
+            } finally {
+                pending.finish()
             }
         }
     }
@@ -50,32 +74,40 @@ class CarWidgetProvider : AppWidgetProvider() {
         const val ACTION_UNLOCK = "com.sloth.carwidget.UNLOCK"
         const val ACTION_DOOR = "com.sloth.carwidget.DOOR"
         const val ACTION_REDRAW = "com.sloth.carwidget.REDRAW"
+        const val ACTION_REDRAW_ONLY = "com.sloth.carwidget.REDRAW_ONLY"
 
         private const val GREEN = 0xFF4CAF50.toInt()
         private const val ORANGE = 0xFFFF9800.toInt()
         private const val RED = 0xFFF44336.toInt()
         private const val GREY = 0xFF9E9E9E.toInt()
 
-        fun command(context: Context, action: String) {
+        /** Show the spinner right away and arm the backstop that clears it no matter what. */
+        fun markPending(context: Context, locking: Boolean) {
             val p = Prefs(context)
-            p.pending = if (action == CarWorker.ACTION_LOCK) "locked" else "unlocked"
+            p.pending = if (locking) "locked" else "unlocked"
             p.result = ""
             Feedback.vibrate(context, Feedback.Kind.TAP)
             redrawAll(context)
-            CarWorker.run(context, action)
             redrawAt(context, Prefs.PENDING_MAX_MS + 2_000)
+        }
+
+        /** Lock/unlock from outside the widget (the unlock confirmation dialog). */
+        fun command(context: Context, locking: Boolean) {
+            markPending(context, locking)
+            val app = context.applicationContext
+            CarRepo.exec.execute { runCatching { CarRepo.lock(app, locking) } }
         }
 
         /**
          * Backstop alarm that fires even in Doze: redraws once the pending state has
          * expired, so the spinner disappears even if WorkManager never runs.
          */
-        fun redrawAt(context: Context, delayMs: Long) {
+        fun redrawAt(context: Context, delayMs: Long, onlyRedraw: Boolean = false) {
             val am = context.getSystemService(android.app.AlarmManager::class.java)
             am.setAndAllowWhileIdle(
                 android.app.AlarmManager.ELAPSED_REALTIME,
                 android.os.SystemClock.elapsedRealtime() + delayMs,
-                broadcast(context, ACTION_REDRAW, 9)
+                if (onlyRedraw) broadcast(context, ACTION_REDRAW_ONLY, 10) else broadcast(context, ACTION_REDRAW, 9)
             )
         }
 

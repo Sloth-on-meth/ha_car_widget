@@ -11,7 +11,7 @@ class ConfirmActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Unlock car?")
             .setPositiveButton("Unlock") { _, _ ->
-                CarWidgetProvider.command(this, CarWorker.ACTION_UNLOCK)
+                CarWidgetProvider.command(this, locking = false)
                 finish()
             }
             .setNegativeButton("Cancel") { _, _ -> finish() }

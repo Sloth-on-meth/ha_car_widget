@@ -1,0 +1,205 @@
+package com.sloth.carwidget
+
+import android.content.Context
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * All the real work. Blocking calls: run them via [exec] (widget taps) or from CarWorker.
+ * Widget taps run here directly, not through WorkManager, so they start immediately.
+ */
+object CarRepo {
+    val exec = Executors.newCachedThreadPool()
+
+    private fun client(ctx: Context, p: Prefs) = HaClient(p.baseUrl, p.token, ctx.applicationContext, p.useMobileData)
+
+    // ---------------------------------------------------------------- refresh
+
+    /** Fetch everything in one request, update prefs, resolve pending commands, redraw. */
+    fun refresh(ctx: Context, finalPoll: Boolean = false) {
+        val p = Prefs(ctx)
+        resolveStale(ctx, p)
+        if (!p.isConfigured) { CarWidgetProvider.redrawAll(ctx); return }
+        val c = client(ctx, p)
+        val started = System.currentTimeMillis()
+        val time = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(started))
+        try {
+            apply(ctx, p, c, c.getStates(allIds(p)))
+            p.error = ""
+            p.lastRun = String.format(
+                Locale.getDefault(), "%s via %s, %.1f s",
+                time, c.via, (System.currentTimeMillis() - started) / 1000.0
+            )
+        } catch (e: Exception) {
+            p.error = e.message ?: e.javaClass.simpleName
+            p.lastRun = "$time failed: ${p.error}"
+        }
+        checkPending(ctx, p, finalPoll)
+        CarWidgetProvider.redrawAll(ctx)
+    }
+
+    private fun allIds(p: Prefs) = listOf(
+        p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
+        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity,
+    ) + p.alertEntities
+
+    private fun apply(ctx: Context, p: Prefs, c: HaClient, st: Map<String, HaClient.EntityState>) {
+        val lock = st[p.lockEntity] ?: throw RuntimeException("HA: lock entity not found")
+        p.lockState = lock.state
+
+        st[p.fuelEntity]?.let { f ->
+            p.fuel = f.state.toDoubleOrNull()?.let { "${it.toInt()}${f.unit.ifEmpty { "%" }}" } ?: "–"
+        }
+        st[p.rangeEntity]?.let { r ->
+            p.range = r.state.toDoubleOrNull()?.let { "${it.toInt()} ${r.unit}".trim() } ?: "–"
+        }
+        p.odometer = st[p.odometerEntity]?.let { o ->
+            o.state.toDoubleOrNull()?.let { String.format("%,d %s", it.toLong(), o.unit).trim() }
+        } ?: ""
+        p.alerts = p.alertEntities.filter { st[it]?.state == "on" }.map { shortName(it) }
+
+        st[p.trackerEntity]?.let {
+            val la = it.attrs.optDouble("latitude", Double.NaN)
+            val lo = it.attrs.optDouble("longitude", Double.NaN)
+            if (!la.isNaN() && !lo.isNaN()) { p.lat = la.toString(); p.lon = lo.toString() }
+            CarImage.update(ctx, p, c, it.attrs.optString("entity_picture", ""))
+        }
+        val lights = st[p.warningEntity]?.state?.toDoubleOrNull()?.toInt() ?: 0
+        val health = st[p.healthEntity]?.state == "on"
+        p.warning = when {
+            lights > 0 -> if (lights == 1) "1 warning light" else "$lights warning lights"
+            health -> "Vehicle health issue"
+            else -> ""
+        }
+        st[p.tripEntity]?.let { Trips.check(ctx, p, it.attrs) }
+        checkUnlockedNag(ctx, p, st[p.drivingEntity]?.state == "on")
+        p.updatedAt = System.currentTimeMillis()
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /** Lock or unlock. Confirmation comes from the follow-up polls (the car is slow). */
+    fun lock(ctx: Context, locking: Boolean) {
+        val p = Prefs(ctx)
+        val c = client(ctx, p)
+        try {
+            c.callService("lock", if (locking) "lock" else "unlock", p.lockEntity)
+        } catch (e: Exception) {
+            runCatching { apply(ctx, p, c, c.getStates(allIds(p))) }
+            fail(ctx, p, if (locking) lockBlocked(p) ?: "Lock failed: ${e.message ?: "error"}"
+                         else "Unlock failed: ${e.message ?: "error"}")
+            return
+        }
+        CarWorker.schedulePolls(ctx)
+        refresh(ctx)
+    }
+
+    /** Buzz the downstairs door and wait (max ~8 s) until the switch shows it happened. */
+    fun door(ctx: Context) {
+        val p = Prefs(ctx)
+        val c = client(ctx, p)
+        try {
+            val before = runCatching { c.getState(p.doorEntity).lastChanged }.getOrDefault("")
+            c.callService("switch", "turn_on", p.doorEntity)
+            val deadline = System.currentTimeMillis() + 8_000
+            var ok = false
+            while (!ok && System.currentTimeMillis() < deadline) {
+                val s = runCatching { c.getState(p.doorEntity) }.getOrNull()
+                if (s != null && (s.state == "on" || s.lastChanged != before)) ok = true
+                else Thread.sleep(400)
+            }
+            p.doorPending = false
+            if (ok) {
+                CarWidgetProvider.redrawAll(ctx)
+                Feedback.play(ctx, Feedback.Kind.LOCKED)
+            } else {
+                fail(ctx, p, "Door didn't confirm", clearLockPending = false)
+            }
+        } catch (e: Exception) {
+            p.doorPending = false
+            fail(ctx, p, "Door failed: ${e.message ?: "error"}", clearLockPending = false)
+        }
+    }
+
+    // ---------------------------------------------------------------- pending / results
+
+    /** Resolve an in-flight lock/unlock: success once state matches, failure on the last poll. */
+    private fun checkPending(ctx: Context, p: Prefs, finalPoll: Boolean) {
+        val target = p.pending
+        if (target.isEmpty()) return
+        if (p.lockState == target) {
+            p.pending = ""
+            CarWorker.cancelPolls(ctx)
+            CarWidgetProvider.redrawAll(ctx)
+            Feedback.play(ctx, if (target == "locked") Feedback.Kind.LOCKED else Feedback.Kind.UNLOCKED)
+        } else if (finalPoll) {
+            fail(ctx, p, if (target == "locked") lockBlocked(p) ?: "Lock didn't confirm" else "Unlock didn't confirm")
+        }
+    }
+
+    /** A command whose checks never ran (Doze, app killed): resolve it now. */
+    private fun resolveStale(ctx: Context, p: Prefs) {
+        val target = p.stalePending
+        if (target.isEmpty()) return
+        val recent = p.pendingAge() < 10 * 60_000
+        p.pending = ""
+        CarWorker.cancelPolls(ctx)
+        if (recent) fail(ctx, p, if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm")
+    }
+
+    private fun lockBlocked(p: Prefs): String? =
+        p.alerts.filterNot { it.endsWith("unlocked") }.takeIf { it.isNotEmpty() }
+            ?.let { "Can't lock: " + it.joinToString(", ") }
+
+    private fun fail(ctx: Context, p: Prefs, msg: String, clearLockPending: Boolean = true) {
+        if (clearLockPending) p.pending = ""
+        p.result = msg
+        p.resultOk = false
+        if (clearLockPending) CarWorker.cancelPolls(ctx)
+        CarWidgetProvider.redrawAll(ctx)
+        CarWidgetProvider.redrawAt(ctx, Prefs.RESULT_SHOW_MS + 1_000, onlyRedraw = true)
+        Feedback.play(ctx, Feedback.Kind.FAILED)
+    }
+
+    // ---------------------------------------------------------------- misc
+
+    /** Notify once if the car sits unlocked (and not driving) for longer than nagMinutes. */
+    private fun checkUnlockedNag(ctx: Context, p: Prefs, driving: Boolean) {
+        val now = System.currentTimeMillis()
+        if (p.lockState != "unlocked" || driving) {
+            p.unlockedSince = 0
+            if (p.nagged) Notify.cancel(ctx)
+            p.nagged = false
+            return
+        }
+        if (p.unlockedSince == 0L) p.unlockedSince = now
+        val mins = (now - p.unlockedSince) / 60_000
+        if (p.nagEnabled && !p.nagged && p.pending.isEmpty() && mins >= p.nagMinutes) {
+            Notify.unlocked(ctx, mins)
+            p.nagged = true
+        }
+    }
+
+    /** binary_sensor.speedy_gonyaris_driverseat_window -> "Driver window" */
+    private fun shortName(id: String): String {
+        val part = id.substringAfter('.').split('_')
+        val nice = when (part.dropLast(1).lastOrNull()) {
+            "driverseat" -> "Driver"
+            "passengerseat" -> "Passenger"
+            "leftrearseat" -> "Rear L"
+            "rightrearseat" -> "Rear R"
+            "trunk" -> "Trunk"
+            else -> ""
+        }
+        return when (part.last()) {
+            "trunk" -> "Trunk open"
+            "hood" -> "Hood open"
+            "lock" -> "$nice unlocked".trim()
+            "window" -> "$nice window".trim()
+            "door" -> "$nice door".trim()
+            else -> id.substringAfter('.').replace('_', ' ')
+        }
+    }
+}

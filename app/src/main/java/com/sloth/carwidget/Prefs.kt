@@ -118,8 +118,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putLong("s_door_pending_at", if (v) System.currentTimeMillis() else 0L).apply()
     /** Short result message after a command ("Locked ✓"), cleared a few seconds later. */
     var result: String
-        get() = sp.getString("s_result", "") ?: ""
-        set(v) = sp.edit().putString("s_result", v).apply()
+        get() = if (System.currentTimeMillis() < sp.getLong("s_result_until", 0L)) sp.getString("s_result", "") ?: "" else ""
+        set(v) = sp.edit().putString("s_result", v)
+            .putLong("s_result_until", System.currentTimeMillis() + RESULT_SHOW_MS).apply()
     var resultOk: Boolean
         get() = sp.getBoolean("s_result_ok", true)
         set(v) = sp.edit().putBoolean("s_result_ok", v).apply()
@@ -169,6 +170,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val PENDING_MAX_MS = 150_000L
+        const val RESULT_SHOW_MS = 30_000L
         private const val CAR = "speedy_gonyaris"
         const val DEFAULT_LOCK = "lock.${CAR}_door_lock"
         const val DEFAULT_FUEL = "sensor.${CAR}_fuel_level"

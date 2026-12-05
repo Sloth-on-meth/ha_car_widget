@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import kotlinx.coroutines.delay
 
 /** Chirps and buzzes. */
 object Feedback {
@@ -27,8 +26,8 @@ object Feedback {
         vib?.vibrate(effect)
     }
 
-    /** Plays the sound and suspends until it is done, so the worker doesn't die mid-chirp. */
-    suspend fun play(context: Context, kind: Kind) {
+    /** Plays the sound and blocks until it is done (call off the main thread). */
+    fun play(context: Context, kind: Kind) {
         vibrate(context, kind)
         if (!Prefs(context).sound) return
         val res = when (kind) {
@@ -44,7 +43,7 @@ object Feedback {
         val mp = MediaPlayer.create(context, res, attrs, 0) ?: return
         try {
             mp.start()
-            delay(mp.duration.toLong() + 100)
+            Thread.sleep(mp.duration.toLong() + 100)
         } finally {
             mp.release()
         }

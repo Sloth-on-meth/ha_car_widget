@@ -73,7 +73,7 @@
             android:id="@+id/mobile_data"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Always use mobile data, even on Wi-Fi (needs an external HA URL)" />
+            android:text="On Wi-Fi, also send over mobile data — fastest wins (needs an external HA URL)" />
 
         <CheckBox
             android:id="@+id/sound"
@@ -129,6 +129,13 @@
                 android:layout_weight="1"
                 android:text="Save" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/battery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Let the widget run in the background" />
 
         <TextView
             android:id="@+id/status"
