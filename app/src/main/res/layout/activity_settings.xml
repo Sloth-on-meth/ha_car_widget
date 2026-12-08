@@ -54,6 +54,8 @@
 
         <TextView style="@style/Label" android:text="Live status text shown while driving" />
         <EditText android:id="@+id/live_entity" style="@style/Entity" />
+        <TextView style="@style/Label" android:text="Driving location sensor (lat,lon of the driving phone)" />
+        <EditText android:id="@+id/drive_loc_entity" style="@style/Entity" />
 
         <TextView style="@style/Label" android:text="Warn when any of these are on (open / unlocked), one per line" />
         <EditText

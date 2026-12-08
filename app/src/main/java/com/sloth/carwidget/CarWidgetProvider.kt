@@ -78,6 +78,7 @@ class CarWidgetProvider : AppWidgetProvider() {
 
         private const val GREEN = 0xFF4CAF50.toInt()
         private const val ORANGE = 0xFFFF9800.toInt()
+        private const val BLUE = 0xFF64B5F6.toInt()
         private const val RED = 0xFFF44336.toInt()
         private const val GREY = 0xFF9E9E9E.toInt()
 
@@ -165,9 +166,12 @@ class CarWidgetProvider : AppWidgetProvider() {
             }
             v.setOnClickPendingIntent(R.id.status_area, broadcast(context, ACTION_REFRESH, 4))
             v.setOnClickPendingIntent(R.id.fuel_area, broadcast(context, ACTION_REFRESH, 5))
-            // Map button: open the parked car in a maps app (refresh if no location yet).
-            val mapClick = if (p.lat.isNotEmpty()) {
-                val geo = android.net.Uri.parse("geo:${p.lat},${p.lon}?q=${p.lat},${p.lon}(Car)")
+            // Map button: while driving, the phone's live location; otherwise the parked car.
+            val driving = p.driving && p.driveLoc.isNotEmpty()
+            val loc = if (driving) p.driveLoc else if (p.lat.isNotEmpty()) "${p.lat},${p.lon}" else ""
+            val mapClick = if (loc.isNotEmpty()) {
+                val label = if (driving) "Car (driving)" else "Car"
+                val geo = android.net.Uri.parse("geo:$loc?q=$loc(${android.net.Uri.encode(label)})")
                 PendingIntent.getActivity(
                     context, 7,
                     Intent(Intent.ACTION_VIEW, geo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -202,7 +206,7 @@ class CarWidgetProvider : AppWidgetProvider() {
             val (sub, subColor) = when {
                 p.result.isNotEmpty() && !p.resultOk -> p.result to RED
                 p.error.isNotEmpty() -> p.error to RED
-                p.driving -> p.liveStatus.ifEmpty { "Driving" } to 0xFF64B5F6.toInt()
+                p.driving -> "Driving" to BLUE
                 alerts.isNotEmpty() -> alerts.joinToString(", ") to ORANGE
                 else -> "" to GREY
             }
@@ -210,6 +214,15 @@ class CarWidgetProvider : AppWidgetProvider() {
             v.setTextColor(R.id.status_sub, subColor)
             v.setViewVisibility(R.id.status_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
 
+            // While driving, the big number is the speed; fuel/range move to the second line.
+            val speed = Regex("""(\d+)\s*km/h""").find(p.liveStatus)?.groupValues?.get(1)
+            if (p.driving && speed != null) {
+                v.setTextViewText(R.id.fuel, "$speed km/h")
+                v.setTextColor(R.id.fuel, BLUE)
+                v.setTextViewText(R.id.range, listOf(p.fuel, p.range).filter { it.isNotEmpty() && it != "–" }.joinToString(" · "))
+                v.setViewVisibility(R.id.odometer, View.GONE)
+                return v
+            }
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
             val pct = p.fuel.filter { it.isDigit() }.toIntOrNull()
             v.setTextColor(

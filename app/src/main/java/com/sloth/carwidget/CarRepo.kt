@@ -38,11 +38,15 @@ object CarRepo {
         }
         checkPending(ctx, p, finalPoll)
         CarWidgetProvider.redrawAll(ctx)
+        // Keep speed and live location fresh while someone is driving.
+        if (p.driving && p.pending.isEmpty()) CarWidgetProvider.redrawAt(ctx, DRIVING_REFRESH_MS)
     }
+
+    private const val DRIVING_REFRESH_MS = 30_000L
 
     private fun allIds(p: Prefs) = listOf(
         p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
-        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity,
+        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity, p.driveLocEntity,
     ) + p.alertEntities
 
     private fun apply(ctx: Context, p: Prefs, c: HaClient, st: Map<String, HaClient.EntityState>) {
@@ -76,6 +80,8 @@ object CarRepo {
         st[p.tripEntity]?.let { Trips.check(ctx, p, it.attrs) }
         p.driving = st[p.drivingEntity]?.state == "on"
         p.liveStatus = st[p.liveEntity]?.state?.takeIf { it !in listOf("unknown", "unavailable") } ?: ""
+        p.driveLoc = st[p.driveLocEntity]?.state
+            ?.takeIf { p.driving && Regex("""-?\d+(\.\d+)?,-?\d+(\.\d+)?""").matches(it) } ?: ""
         checkUnlockedNag(ctx, p, p.driving)
         p.updatedAt = System.currentTimeMillis()
     }

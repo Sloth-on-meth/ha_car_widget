@@ -45,6 +45,7 @@ class SettingsActivity : Activity() {
         val health = findViewById<EditText>(R.id.health_entity)
         val driving = findViewById<EditText>(R.id.driving_entity)
         val live = findViewById<EditText>(R.id.live_entity)
+        val driveLoc = findViewById<EditText>(R.id.drive_loc_entity)
         val nag = findViewById<CheckBox>(R.id.nag)
         val nagMinutes = findViewById<EditText>(R.id.nag_minutes)
         val mobile = findViewById<CheckBox>(R.id.mobile_data)
@@ -70,6 +71,7 @@ class SettingsActivity : Activity() {
         health.setText(prefs.healthEntity)
         driving.setText(prefs.drivingEntity)
         live.setText(prefs.liveEntity)
+        driveLoc.setText(prefs.driveLocEntity)
         nag.isChecked = prefs.nagEnabled
         nagMinutes.setText(prefs.nagMinutes.toString())
         vibrate.isChecked = prefs.vibrate
@@ -93,6 +95,7 @@ class SettingsActivity : Activity() {
             prefs.healthEntity = health.text.toString()
             prefs.drivingEntity = driving.text.toString()
             prefs.liveEntity = live.text.toString()
+            prefs.driveLocEntity = driveLoc.text.toString()
             prefs.nagEnabled = nag.isChecked
             prefs.nagMinutes = nagMinutes.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 10
             prefs.vibrate = vibrate.isChecked

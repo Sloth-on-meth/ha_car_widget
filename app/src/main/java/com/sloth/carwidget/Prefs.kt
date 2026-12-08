@@ -66,6 +66,11 @@ class Prefs(context: Context) {
         get() = sp.getString("live_entity", DEFAULT_LIVE) ?: DEFAULT_LIVE
         set(v) = sp.edit().putString("live_entity", v.trim()).apply()
 
+    /** "lat,lon" of the phone that's driving the car, or "none". */
+    var driveLocEntity: String
+        get() = sp.getString("drive_loc_entity", DEFAULT_DRIVE_LOC) ?: DEFAULT_DRIVE_LOC
+        set(v) = sp.edit().putString("drive_loc_entity", v.trim()).apply()
+
     var nagEnabled: Boolean
         get() = sp.getBoolean("nag", true)
         set(v) = sp.edit().putBoolean("nag", v).apply()
@@ -142,6 +147,10 @@ class Prefs(context: Context) {
     var driving: Boolean
         get() = sp.getBoolean("s_driving", false)
         set(v) = sp.edit().putBoolean("s_driving", v).apply()
+    /** Live location while driving (from the phone), "" if not driving/unknown. */
+    var driveLoc: String
+        get() = sp.getString("s_drive_loc", "") ?: ""
+        set(v) = sp.edit().putString("s_drive_loc", v).apply()
     var liveStatus: String
         get() = sp.getString("s_live", "") ?: ""
         set(v) = sp.edit().putString("s_live", v).apply()
@@ -197,6 +206,7 @@ class Prefs(context: Context) {
         const val OLD_DRIVING = "binary_sensor.${CAR}_driving"
         const val DEFAULT_DRIVING = "binary_sensor.sam_driving_phone"
         const val DEFAULT_LIVE = "sensor.yaris_live_status"
+        const val DEFAULT_DRIVE_LOC = "sensor.yaris_driving_location"
         val DEFAULT_ALERTS = listOf(
             "binary_sensor.${CAR}_driverseat_door",
             "binary_sensor.${CAR}_passengerseat_door",
