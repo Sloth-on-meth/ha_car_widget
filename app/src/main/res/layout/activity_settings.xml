@@ -157,6 +157,13 @@
         </LinearLayout>
 
         <Button
+            android:id="@+id/test_sound"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Test chirps (uses notification volume)" />
+
+        <Button
             android:id="@+id/battery"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

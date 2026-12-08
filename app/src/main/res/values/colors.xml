@@ -1,3 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_bg">#03A9F4</color>
+    <color name="w_surface">#FF1E1F24</color>
+    <color name="w_on_surface">#FFE3E2E9</color>
+    <color name="w_on_surface_var">#FFC5C6D0</color>
+    <color name="w_chip">#FF2B2D35</color>
+    <color name="w_tonal">#FF353A48</color>
+    <color name="w_on_tonal">#FFDCE2F9</color>
+    <color name="w_primary">#FFB0C6FF</color>
 </resources>

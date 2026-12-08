@@ -141,6 +141,16 @@ class SettingsActivity : Activity() {
             }.start()
         }
 
+        findViewById<Button>(R.id.test_sound).setOnClickListener {
+            save()
+            val app = applicationContext
+            Thread {
+                Feedback.play(app, Feedback.Kind.LOCKED)
+                Thread.sleep(300)
+                Feedback.play(app, Feedback.Kind.UNLOCKED)
+            }.start()
+        }
+
         findViewById<Button>(R.id.export_cfg).setOnClickListener {
             save()
             android.app.AlertDialog.Builder(this)
