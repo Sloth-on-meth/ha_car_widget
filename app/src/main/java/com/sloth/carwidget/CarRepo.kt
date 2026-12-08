@@ -91,19 +91,18 @@ object CarRepo {
     /** Lock or unlock. Confirmation comes from the follow-up polls (the car is slow). */
     fun lock(ctx: Context, locking: Boolean) {
         val p = Prefs(ctx)
-        val c = client(ctx, p)
+        val what = if (locking) "Lock" else "Unlock"
         try {
-            c.callService("lock", if (locking) "lock" else "unlock", p.lockEntity)
+            client(ctx, p).callService("lock", if (locking) "lock" else "unlock", p.lockEntity)
         } catch (e: Exception) {
-            runCatching { apply(ctx, p, c, c.getStates(allIds(p))) }
-            // Beep only when HA itself refused the command; a network hiccup just shows a caption.
-            val refused = e is HaError
-            val blocked = if (locking && refused) lockBlocked(p) else null
+            // The command never reached the car (HA refused it, or the widget couldn't send it): always beep.
+            runCatching { client(ctx, p).let { cl -> apply(ctx, p, cl, cl.getStates(allIds(p))) } }
+            val blocked = if (locking && e is HaError) lockBlocked(p) else null
             fail(
                 ctx, p,
-                blocked ?: if (!refused) "${if (locking) "Lock" else "Unlock"}: no connection"
-                else "${if (locking) "Lock" else "Unlock"} failed: ${e.message?.removePrefix("HA: ") ?: "error"}",
-                alert = refused
+                blocked ?: if (e is HaError) "$what failed: ${e.message?.removePrefix("HA: ") ?: "error"}"
+                else "$what not sent: ${if (e is java.io.IOException) "no connection" else e.message ?: "error"}",
+                alert = true
             )
             return
         }
@@ -156,8 +155,10 @@ object CarRepo {
         } else if (p.lockState == "jammed") {
             fail(ctx, p, "Lock jammed", alert = true)
         } else if (finalPoll) {
-            // No confirmation isn't a reported failure (the car may just be slow): no beep.
-            fail(ctx, p, if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm", alert = false)
+            // An open door blocking the lock beeps; a plain missing confirmation (slow car) doesn't.
+            val blocked = if (target == "locked") lockBlocked(p) else null
+            fail(ctx, p, blocked ?: if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm",
+                alert = blocked != null)
         }
     }
 
