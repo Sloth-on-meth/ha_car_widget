@@ -36,10 +36,9 @@ object Feedback {
             Kind.FAILED -> R.raw.chirp_fail
             Kind.TAP -> return
         }
-        // Notification volume: "sonification" is the System stream, which Samsung keeps
-        // very low or muted, so the chirps were inaudible.
+        // Alarm volume: audible even when the phone is on silent/vibrate.
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val am = context.getSystemService(android.media.AudioManager::class.java)
