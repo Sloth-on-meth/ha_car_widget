@@ -6,6 +6,42 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("car_widget", Context.MODE_PRIVATE)
 
+    /** All settings (not cached car state) as JSON, token included, for sharing a setup. */
+    fun exportJson(): String {
+        val settings = org.json.JSONObject()
+        sp.all.filterKeys { it in SETTING_KEYS }.forEach { (k, v) -> settings.put(k, v) }
+        return org.json.JSONObject()
+            .put("type", EXPORT_TYPE).put("version", 1).put("settings", settings)
+            .toString(2)
+    }
+
+    /** Apply an exported config. Returns how many settings were imported; throws if not a config. */
+    fun importJson(text: String): Int {
+        // Tolerate text around the JSON (e.g. pasted from a chat message).
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        require(start >= 0 && end > start) { "No config found" }
+        val root = org.json.JSONObject(text.substring(start, end + 1))
+        require(root.optString("type") == EXPORT_TYPE) { "Not a car widget config" }
+        val s = root.getJSONObject("settings")
+        val e = sp.edit()
+        var n = 0
+        s.keys().forEach { k ->
+            if (k !in SETTING_KEYS) return@forEach
+            when (val v = s.get(k)) {
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Number -> e.putInt(k, v.toInt())
+                is String -> e.putString(k, v)
+                else -> return@forEach
+            }
+            n++
+        }
+        e.remove("s_error")
+        e.apply()
+        return n
+    }
+
     var baseUrl: String
         get() = sp.getString("base_url", "") ?: ""
         set(v) = sp.edit().putString("base_url", v.trim().trimEnd('/')).apply()
@@ -206,6 +242,13 @@ class Prefs(context: Context) {
         const val OLD_DRIVING = "binary_sensor.${CAR}_driving"
         const val DEFAULT_DRIVING = "binary_sensor.sam_driving_phone"
         const val DEFAULT_LIVE = "sensor.yaris_live_status"
+        const val EXPORT_TYPE = "ha-car-widget-config"
+        val SETTING_KEYS = setOf(
+            "base_url", "token", "lock_entity", "fuel_entity", "range_entity", "tracker_entity",
+            "odometer_entity", "door_entity", "warning_entity", "health_entity", "driving_entity",
+            "live_entity", "drive_loc_entity", "trip_entity", "alert_entities",
+            "confirm_unlock", "mobile_data", "sound", "vibrate", "trip_notify", "nag", "nag_minutes",
+        )
         const val DEFAULT_DRIVE_LOC = "sensor.yaris_driving_location"
         val DEFAULT_ALERTS = listOf(
             "binary_sensor.${CAR}_driverseat_door",

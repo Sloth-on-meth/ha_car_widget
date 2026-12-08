@@ -141,6 +141,53 @@ class SettingsActivity : Activity() {
             }.start()
         }
 
+        findViewById<Button>(R.id.export_cfg).setOnClickListener {
+            save()
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Export settings")
+                .setMessage("The file includes your HA access token. Only send it to people you trust, over a private chat.")
+                .setPositiveButton("Share") { _, _ ->
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Car widget setup")
+                        .putExtra(Intent.EXTRA_TEXT, prefs.exportJson())
+                    startActivity(Intent.createChooser(send, "Share car widget setup"))
+                }
+                .setNeutralButton("Save file") { _, _ ->
+                    startActivityForResult(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json")
+                            .putExtra(Intent.EXTRA_TITLE, "car-widget-setup.json"),
+                        REQ_EXPORT
+                    )
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
+        findViewById<Button>(R.id.import_cfg).setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Import settings")
+                .setMessage("Replaces the current settings. Copy the shared setup text first, or pick the saved file.")
+                .setPositiveButton("From clipboard") { _, _ ->
+                    val clip = getSystemService(android.content.ClipboardManager::class.java)
+                        ?.primaryClip?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+                    importText(clip)
+                }
+                .setNeutralButton("From file") { _, _ ->
+                    startActivityForResult(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*"),
+                        REQ_IMPORT
+                    )
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         findViewById<Button>(R.id.save).setOnClickListener {
             save()
             CarWorker.schedulePeriodic(this)
@@ -152,6 +199,42 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun importText(text: String) {
+        try {
+            val n = prefs.importJson(text)
+            CarWorker.schedulePeriodic(this)
+            val app = applicationContext
+            CarRepo.exec.execute { runCatching { CarRepo.refresh(app) } }
+            android.widget.Toast.makeText(this, "Imported $n settings", android.widget.Toast.LENGTH_SHORT).show()
+            recreate() // reload the fields from the imported settings
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(
+                this, "Import failed: ${e.message ?: "not a car widget config"}", android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    @Deprecated("Activity result API needs AndroidX; plain callback is fine here")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        try {
+            when (requestCode) {
+                REQ_EXPORT -> {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(prefs.exportJson().toByteArray()) }
+                    android.widget.Toast.makeText(this, "Settings saved", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                REQ_IMPORT -> {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
+                    importText(text)
+                }
+            }
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Failed: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     private var batteryCheck: (() -> Unit)? = null
 
     override fun onResume() {
@@ -160,4 +243,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun result() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+
+    companion object {
+        private const val REQ_EXPORT = 21
+        private const val REQ_IMPORT = 22
+    }
 }
