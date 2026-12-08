@@ -187,6 +187,10 @@ class Prefs(context: Context) {
     var driveLoc: String
         get() = sp.getString("s_drive_loc", "") ?: ""
         set(v) = sp.edit().putString("s_drive_loc", v).apply()
+    /** Until when the "confirmed" ring burst shows around the lock. */
+    var burstUntil: Long
+        get() = sp.getLong("s_burst_until", 0)
+        set(v) = sp.edit().putLong("s_burst_until", v).apply()
     var liveStatus: String
         get() = sp.getString("s_live", "") ?: ""
         set(v) = sp.edit().putString("s_live", v).apply()

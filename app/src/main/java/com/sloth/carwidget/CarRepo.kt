@@ -43,6 +43,7 @@ object CarRepo {
     }
 
     private const val DRIVING_REFRESH_MS = 30_000L
+    private const val BURST_MS = 900L
 
     private fun allIds(p: Prefs) = listOf(
         p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
@@ -150,8 +151,14 @@ object CarRepo {
         if (p.lockState == target) {
             p.pending = ""
             CarWorker.cancelPolls(ctx)
+            p.burstUntil = System.currentTimeMillis() + BURST_MS
             CarWidgetProvider.redrawAll(ctx)
+            val t0 = System.currentTimeMillis()
             Feedback.play(ctx, if (target == "locked") Feedback.Kind.LOCKED else Feedback.Kind.UNLOCKED)
+            // Take the ring down again so the next confirmation replays it.
+            Thread.sleep((BURST_MS - (System.currentTimeMillis() - t0)).coerceIn(0, BURST_MS))
+            p.burstUntil = 0
+            CarWidgetProvider.redrawAll(ctx)
         } else if (p.lockState == "jammed") {
             fail(ctx, p, "Lock jammed", alert = true)
         } else if (finalPoll) {

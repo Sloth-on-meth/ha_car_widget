@@ -1,5 +1,6 @@
 package com.sloth.carwidget
 
+import android.os.Build
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -158,6 +159,7 @@ class CarWidgetProvider : AppWidgetProvider() {
                 v.setOnClickPendingIntent(R.id.status_area, open)
                 v.setImageViewResource(R.id.status_icon, R.drawable.ic_lock)
                 v.setInt(R.id.status_icon, "setColorFilter", GREY)
+                v.setInt(R.id.glow, "setColorFilter", GREY)
                 v.setTextViewText(R.id.status_sub, "Tap to set up")
                 v.setTextColor(R.id.status_sub, GREY)
                 v.setTextViewText(R.id.fuel, "–")
@@ -166,6 +168,7 @@ class CarWidgetProvider : AppWidgetProvider() {
             }
             v.setOnClickPendingIntent(R.id.status_area, broadcast(context, ACTION_REFRESH, 4))
             v.setOnClickPendingIntent(R.id.fuel_area, broadcast(context, ACTION_REFRESH, 5))
+            v.setOnClickPendingIntent(R.id.drive_area, broadcast(context, ACTION_REFRESH, 5))
             // Map button: while driving, the phone's live location; otherwise the parked car.
             val driving = p.driving && p.driveLoc.isNotEmpty()
             val loc = if (driving) p.driveLoc else if (p.lat.isNotEmpty()) "${p.lat},${p.lon}" else ""
@@ -202,6 +205,27 @@ class CarWidgetProvider : AppWidgetProvider() {
             spinner(v, R.id.btn_unlock, R.id.prog_unlock, p.pending == "unlocked")
             spinner(v, R.id.btn_door, R.id.prog_door, p.doorPending)
 
+            // Ambient light behind the lock, in the status colour; it breathes while driving
+            // or waiting on the car (tinting the animation needs Android 12+).
+            val glowColor = when {
+                p.error.isNotEmpty() -> GREY
+                p.driving -> BLUE
+                busy -> 0xFFFFFFFF.toInt()
+                else -> color
+            }
+            val breathe = (p.driving || busy) && Build.VERSION.SDK_INT >= 31
+            v.setInt(R.id.glow, "setColorFilter", glowColor)
+            v.setViewVisibility(R.id.glow, if (breathe) View.GONE else View.VISIBLE)
+            v.setViewVisibility(R.id.glow_breathe, if (breathe) View.VISIBLE else View.GONE)
+            val burst = System.currentTimeMillis() < p.burstUntil
+            v.setViewVisibility(R.id.burst, if (burst) View.VISIBLE else View.GONE)
+            if (Build.VERSION.SDK_INT >= 31) {
+                val tint = android.content.res.ColorStateList.valueOf(glowColor)
+                if (breathe) v.setColorStateList(R.id.glow_breathe, "setIndeterminateTintList", tint)
+                if (burst) v.setColorStateList(R.id.burst, "setIndeterminateTintList",
+                    android.content.res.ColorStateList.valueOf(color))
+            }
+
 
             val (sub, subColor) = when {
                 p.result.isNotEmpty() && !p.resultOk -> p.result to RED
@@ -214,26 +238,27 @@ class CarWidgetProvider : AppWidgetProvider() {
             v.setTextColor(R.id.status_sub, subColor)
             v.setViewVisibility(R.id.status_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
 
-            // While driving, the big number is the speed; fuel/range move to the second line.
+            val pct = p.fuel.filter { it.isDigit() }.toIntOrNull()
+            val fuelColor = when {
+                pct == null -> 0xFFFFFFFF.toInt()
+                pct < 10 -> RED
+                pct < 25 -> ORANGE
+                else -> 0xFFFFFFFF.toInt()
+            }
+            // While driving: speed, flipping with fuel/range every few seconds.
             val speed = Regex("""(\d+)\s*km/h""").find(p.liveStatus)?.groupValues?.get(1)
-            if (p.driving && speed != null) {
-                v.setTextViewText(R.id.fuel, "$speed km/h")
-                v.setTextColor(R.id.fuel, BLUE)
-                v.setTextViewText(R.id.range, listOf(p.fuel, p.range).filter { it.isNotEmpty() && it != "–" }.joinToString(" · "))
-                v.setViewVisibility(R.id.odometer, View.GONE)
-                return v
+            val showDrive = p.driving && speed != null
+            v.setViewVisibility(R.id.drive_area, if (showDrive) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.fuel_area, if (showDrive) View.GONE else View.VISIBLE)
+            if (showDrive) {
+                v.setTextViewText(R.id.speed, speed)
+                v.setTextViewText(R.id.drive_fuel, p.fuel.ifEmpty { "–" })
+                v.setTextColor(R.id.drive_fuel, fuelColor)
+                v.setTextViewText(R.id.drive_range, p.range)
             }
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
-            val pct = p.fuel.filter { it.isDigit() }.toIntOrNull()
-            v.setTextColor(
-                R.id.fuel,
-                when {
-                    pct == null -> 0xFFFFFFFF.toInt()
-                    pct < 10 -> RED
-                    pct < 25 -> ORANGE
-                    else -> 0xFFFFFFFF.toInt()
-                }
-            )
+            v.setTextColor(R.id.fuel, fuelColor)
+            v.setInt(R.id.fuel_icon, "setColorFilter", if (pct != null && pct < 25) fuelColor else 0xFFFFFFFF.toInt())
             v.setTextViewText(R.id.range, p.range)
             v.setTextViewText(R.id.odometer, p.odometer)
             v.setViewVisibility(R.id.odometer, if (p.odometer.isEmpty()) View.GONE else View.VISIBLE)
