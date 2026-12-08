@@ -96,8 +96,15 @@ object CarRepo {
             c.callService("lock", if (locking) "lock" else "unlock", p.lockEntity)
         } catch (e: Exception) {
             runCatching { apply(ctx, p, c, c.getStates(allIds(p))) }
-            fail(ctx, p, if (locking) lockBlocked(p) ?: "Lock failed: ${e.message ?: "error"}"
-                         else "Unlock failed: ${e.message ?: "error"}")
+            // Beep only when HA itself refused the command; a network hiccup just shows a caption.
+            val refused = e is HaError
+            val blocked = if (locking && refused) lockBlocked(p) else null
+            fail(
+                ctx, p,
+                blocked ?: if (!refused) "${if (locking) "Lock" else "Unlock"}: no connection"
+                else "${if (locking) "Lock" else "Unlock"} failed: ${e.message?.removePrefix("HA: ") ?: "error"}",
+                alert = refused
+            )
             return
         }
         CarWorker.schedulePolls(ctx)
@@ -123,11 +130,15 @@ object CarRepo {
                 CarWidgetProvider.redrawAll(ctx)
                 Feedback.play(ctx, Feedback.Kind.LOCKED)
             } else {
-                fail(ctx, p, "Door didn't confirm", clearLockPending = false)
+                fail(ctx, p, "Door didn't confirm", clearLockPending = false, alert = false)
             }
         } catch (e: Exception) {
             p.doorPending = false
-            fail(ctx, p, "Door failed: ${e.message ?: "error"}", clearLockPending = false)
+            fail(
+                ctx, p,
+                if (e is HaError) "Door failed: ${e.message?.removePrefix("HA: ")}" else "Door: no connection",
+                clearLockPending = false, alert = e is HaError
+            )
         }
     }
 
@@ -142,8 +153,11 @@ object CarRepo {
             CarWorker.cancelPolls(ctx)
             CarWidgetProvider.redrawAll(ctx)
             Feedback.play(ctx, if (target == "locked") Feedback.Kind.LOCKED else Feedback.Kind.UNLOCKED)
+        } else if (p.lockState == "jammed") {
+            fail(ctx, p, "Lock jammed", alert = true)
         } else if (finalPoll) {
-            fail(ctx, p, if (target == "locked") lockBlocked(p) ?: "Lock didn't confirm" else "Unlock didn't confirm")
+            // No confirmation isn't a reported failure (the car may just be slow): no beep.
+            fail(ctx, p, if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm", alert = false)
         }
     }
 
@@ -154,21 +168,22 @@ object CarRepo {
         val recent = p.pendingAge() < 10 * 60_000
         p.pending = ""
         CarWorker.cancelPolls(ctx)
-        if (recent) fail(ctx, p, if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm")
+        if (recent) fail(ctx, p, if (target == "locked") "Lock didn't confirm" else "Unlock didn't confirm", alert = false)
     }
 
     private fun lockBlocked(p: Prefs): String? =
         p.alerts.filterNot { it.endsWith("unlocked") }.takeIf { it.isNotEmpty() }
             ?.let { "Can't lock: " + it.joinToString(", ") }
 
-    private fun fail(ctx: Context, p: Prefs, msg: String, clearLockPending: Boolean = true) {
+    /** Show a failure caption; [alert] adds the womp-womp + buzz (only for failures HA reported). */
+    private fun fail(ctx: Context, p: Prefs, msg: String, clearLockPending: Boolean = true, alert: Boolean) {
         if (clearLockPending) p.pending = ""
         p.result = msg
         p.resultOk = false
         if (clearLockPending) CarWorker.cancelPolls(ctx)
         CarWidgetProvider.redrawAll(ctx)
         CarWidgetProvider.redrawAt(ctx, Prefs.RESULT_SHOW_MS + 1_000, onlyRedraw = true)
-        Feedback.play(ctx, Feedback.Kind.FAILED)
+        if (alert) Feedback.play(ctx, Feedback.Kind.FAILED)
     }
 
     // ---------------------------------------------------------------- misc

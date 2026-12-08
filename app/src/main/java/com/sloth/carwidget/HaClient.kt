@@ -149,11 +149,17 @@ class HaClient(
             }
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw RuntimeException(
+                // HA's own error text, e.g. the integration's reason a lock call failed.
+                val detail = runCatching {
+                    conn.errorStream?.bufferedReader()?.use { it.readText() }
+                        ?.let { t -> runCatching { JSONObject(t).optString("message") }.getOrDefault(t) }
+                        ?.trim()?.take(80)
+                }.getOrNull().orEmpty()
+                throw HaError(
                     when (code) {
                         401 -> "HA: bad token"
                         404 -> "HA: entity not found"
-                        else -> "HA: HTTP $code"
+                        else -> if (detail.isNotEmpty()) "HA: $detail" else "HA: HTTP $code"
                     }
                 )
             }
@@ -184,3 +190,6 @@ class HaClient(
         """.trimIndent()
     }
 }
+
+/** Home Assistant answered and refused the request (as opposed to a network problem). */
+class HaError(message: String) : RuntimeException(message)
