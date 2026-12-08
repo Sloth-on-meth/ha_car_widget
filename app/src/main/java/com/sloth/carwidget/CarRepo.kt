@@ -42,7 +42,7 @@ object CarRepo {
 
     private fun allIds(p: Prefs) = listOf(
         p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
-        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity,
+        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity,
     ) + p.alertEntities
 
     private fun apply(ctx: Context, p: Prefs, c: HaClient, st: Map<String, HaClient.EntityState>) {
@@ -74,7 +74,9 @@ object CarRepo {
             else -> ""
         }
         st[p.tripEntity]?.let { Trips.check(ctx, p, it.attrs) }
-        checkUnlockedNag(ctx, p, st[p.drivingEntity]?.state == "on")
+        p.driving = st[p.drivingEntity]?.state == "on"
+        p.liveStatus = st[p.liveEntity]?.state?.takeIf { it !in listOf("unknown", "unavailable") } ?: ""
+        checkUnlockedNag(ctx, p, p.driving)
         p.updatedAt = System.currentTimeMillis()
     }
 

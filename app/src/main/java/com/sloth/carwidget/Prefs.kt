@@ -36,7 +36,9 @@ class Prefs(context: Context) {
         get() = sp.getString("health_entity", DEFAULT_HEALTH) ?: DEFAULT_HEALTH
         set(v) = sp.edit().putString("health_entity", v.trim()).apply()
     var drivingEntity: String
-        get() = sp.getString("driving_entity", DEFAULT_DRIVING) ?: DEFAULT_DRIVING
+        // The car's own driving sensor lags (odometer between polls); migrate to the phone one.
+        get() = (sp.getString("driving_entity", DEFAULT_DRIVING) ?: DEFAULT_DRIVING)
+            .let { if (it == OLD_DRIVING) DEFAULT_DRIVING else it }
         set(v) = sp.edit().putString("driving_entity", v.trim()).apply()
 
     /** Switch that buzzes the downstairs door open. Blank = hide the button. */
@@ -58,6 +60,11 @@ class Prefs(context: Context) {
     var lastTripId: String
         get() = sp.getString("s_last_trip", "") ?: ""
         set(v) = sp.edit().putString("s_last_trip", v).apply()
+
+    /** Text sensor shown under the lock while driving ("Driving · 87 km/h"). */
+    var liveEntity: String
+        get() = sp.getString("live_entity", DEFAULT_LIVE) ?: DEFAULT_LIVE
+        set(v) = sp.edit().putString("live_entity", v.trim()).apply()
 
     var nagEnabled: Boolean
         get() = sp.getBoolean("nag", true)
@@ -132,6 +139,12 @@ class Prefs(context: Context) {
     var lon: String
         get() = sp.getString("s_lon", "") ?: ""
         set(v) = sp.edit().putString("s_lon", v).apply()
+    var driving: Boolean
+        get() = sp.getBoolean("s_driving", false)
+        set(v) = sp.edit().putBoolean("s_driving", v).apply()
+    var liveStatus: String
+        get() = sp.getString("s_live", "") ?: ""
+        set(v) = sp.edit().putString("s_live", v).apply()
     var odometer: String
         get() = sp.getString("s_odo", "") ?: ""
         set(v) = sp.edit().putString("s_odo", v).apply()
@@ -181,7 +194,9 @@ class Prefs(context: Context) {
         const val DEFAULT_TRACKER = "device_tracker.${CAR}_parking_location"
         const val DEFAULT_WARNING = "sensor.${CAR}_warning_lights"
         const val DEFAULT_HEALTH = "binary_sensor.${CAR}_vehicle_health"
-        const val DEFAULT_DRIVING = "binary_sensor.${CAR}_driving"
+        const val OLD_DRIVING = "binary_sensor.${CAR}_driving"
+        const val DEFAULT_DRIVING = "binary_sensor.sam_driving_phone"
+        const val DEFAULT_LIVE = "sensor.yaris_live_status"
         val DEFAULT_ALERTS = listOf(
             "binary_sensor.${CAR}_driverseat_door",
             "binary_sensor.${CAR}_passengerseat_door",

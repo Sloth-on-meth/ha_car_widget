@@ -202,6 +202,7 @@ class CarWidgetProvider : AppWidgetProvider() {
             val (sub, subColor) = when {
                 p.result.isNotEmpty() && !p.resultOk -> p.result to RED
                 p.error.isNotEmpty() -> p.error to RED
+                p.driving -> p.liveStatus.ifEmpty { "Driving" } to 0xFF64B5F6.toInt()
                 alerts.isNotEmpty() -> alerts.joinToString(", ") to ORANGE
                 else -> "" to GREY
             }
