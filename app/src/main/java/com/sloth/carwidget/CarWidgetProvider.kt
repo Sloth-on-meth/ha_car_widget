@@ -207,8 +207,12 @@ class CarWidgetProvider : AppWidgetProvider() {
                 alerts.isNotEmpty() -> ORANGE
                 else -> GREEN
             }
-            v.setImageViewResource(R.id.status_icon, if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open)
-            v.setInt(R.id.status_icon, "setColorFilter", color)
+            // The car stops reporting lock state while driving, so show a car instead of a stale lock.
+            v.setImageViewResource(
+                R.id.status_icon,
+                when { p.driving -> R.drawable.ic_car; locked -> R.drawable.ic_lock; else -> R.drawable.ic_lock_open }
+            )
+            v.setInt(R.id.status_icon, "setColorFilter", if (p.driving && p.error.isEmpty()) BLUE else color)
             // The tapped button shows a spinner until the command is confirmed.
             val busy = p.pending.isNotEmpty()
             spinner(v, R.id.btn_lock, R.id.prog_lock, p.pending == "locked")
