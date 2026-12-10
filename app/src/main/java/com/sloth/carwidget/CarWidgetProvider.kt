@@ -128,14 +128,15 @@ class CarWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
-        /** "18 km home · 16:54" from the Waze route (road distance + ETA), or null if unknown. */
-        private fun routeText(km: Float, minutes: Float): String? {
-            if (km < 0 || minutes < 0) return null
-            if (km < 0.4f) return "Almost home"
-            val dist = if (km < 10) "%.1f km".format(km) else "${km.toInt()} km"
-            val eta = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+        private fun etaClock(minutes: Float): String =
+            java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                 .format(java.util.Date(System.currentTimeMillis() + (minutes * 60_000).toLong()))
-            return "$dist home · $eta"
+
+        private fun km(k: Float) = if (k < 10) "%.1f km".format(k) else "${k.toInt()} km"
+
+        private fun mins(m: Float): String {
+            val t = Math.round(m)
+            return if (t < 60) "$t min" else "${t / 60} h ${t % 60} min"
         }
 
         /** Straight-line fallback: "≈ 14 km from home" (↓ = getting closer), "Almost home", or "" if unknown. */
@@ -268,12 +269,19 @@ class CarWidgetProvider : AppWidgetProvider() {
             v.setViewVisibility(R.id.frame_unlock, parked)
             if (showDrive) {
                 v.setTextViewText(R.id.speed, speed ?: "–")
+                val hasRoute = p.routeKm >= 0 && p.routeMin >= 0
+                v.setViewVisibility(R.id.eta_row, if (hasRoute) View.VISIBLE else View.GONE)
+                val line2 = if (hasRoute) {
+                    v.setTextViewText(R.id.eta, if (p.routeKm < 0.4f) "Here" else etaClock(p.routeMin))
+                    "${km(p.routeKm)} · ${mins(p.routeMin)}"
+                } else homeText(p.homeDist, p.headingHome)
+                v.setTextViewText(R.id.drive_home, line2)
+                v.setViewVisibility(R.id.drive_home, if (line2.isEmpty()) View.GONE else View.VISIBLE)
                 v.setTextViewText(R.id.drive_town, p.driveTown)
                 v.setViewVisibility(R.id.drive_town, if (p.driveTown.isEmpty()) View.GONE else View.VISIBLE)
-                val home = routeText(p.routeKm, p.routeMin) ?: homeText(p.homeDist, p.headingHome)
-                v.setTextViewText(R.id.drive_home, home)
-                v.setViewVisibility(R.id.drive_home, if (home.isEmpty()) View.GONE else View.VISIBLE)
             }
+            // While driving the chip just shows a car; the photo makes room for the trip info.
+            if (p.driving) v.setViewVisibility(R.id.car_img, View.GONE)
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
             v.setTextColor(R.id.fuel, fuelColor)
             v.setInt(R.id.fuel_icon, "setColorFilter", if (pct != null && pct < 25) fuelColor else context.getColor(R.color.w_on_surface_var))

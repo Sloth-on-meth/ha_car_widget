@@ -162,22 +162,22 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Driving: speed, town and distance from home (the car's own data is frozen while driving). -->
+    <!-- Driving: speed | ETA home, road distance + time left, town. -->
     <LinearLayout
         android:id="@+id/drive_area"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="4dp"
         android:layout_marginEnd="10dp"
-        android:gravity="center_vertical|end"
-        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:visibility="gone">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:baselineAligned="true"
-            android:orientation="horizontal">
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/speed"
@@ -185,46 +185,90 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
-                android:textColor="@color/w_primary"
-                android:textSize="20sp" />
+                android:textColor="@color/w_on_surface"
+                android:textSize="24sp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="2dp"
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
-                android:text="km/h"
+                android:letterSpacing="0.08"
+                android:text="KM/H"
                 android:textColor="@color/w_on_surface_var"
-                android:textSize="10sp" />
+                android:textSize="8sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/drive_town"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxWidth="150dp"
-            android:maxLines="1"
-            android:textColor="@color/w_on_surface"
-            android:textSize="12sp"
-            android:visibility="gone" />
+        <!-- hairline divider -->
+        <ImageView
+            android:id="@+id/drive_divider"
+            android:layout_width="1dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
+            android:alpha="0.25"
+            android:scaleType="fitXY"
+            android:src="@drawable/divider"
+            android:tint="@color/w_on_surface_var" />
 
-        <TextView
-            android:id="@+id/drive_home"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxWidth="150dp"
-            android:maxLines="1"
-            android:textColor="@color/w_on_surface_var"
-            android:textSize="10sp"
-            android:visibility="gone" />
+            android:orientation="vertical">
+
+            <!-- 🏠 16:54 -->
+            <LinearLayout
+                android:id="@+id/eta_row"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="4dp"
+                    android:src="@drawable/ic_home"
+                    android:tint="@color/w_primary" />
+
+                <TextView
+                    android:id="@+id/eta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/w_primary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- 3.3 km · 7 min -->
+            <TextView
+                android:id="@+id/drive_home"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxWidth="120dp"
+                android:maxLines="1"
+                android:textColor="@color/w_on_surface"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <!-- Katwijk -->
+            <TextView
+                android:id="@+id/drive_town"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxWidth="120dp"
+                android:maxLines="1"
+                android:textColor="@color/w_on_surface_var"
+                android:textSize="10sp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
         <FrameLayout
