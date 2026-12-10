@@ -235,11 +235,15 @@ class CarWidgetProvider : AppWidgetProvider() {
             }
             // While driving: just the speed (the car only reports fuel/range when parked).
             val speed = Regex("""(\d+)\s*km/h""").find(p.liveStatus)?.groupValues?.get(1)
-            val showDrive = p.driving && speed != null
+            val showDrive = p.driving
             v.setViewVisibility(R.id.drive_area, if (showDrive) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.fuel_area, if (showDrive) View.GONE else View.VISIBLE)
+            // The car ignores lock/unlock while it's being driven, so hide those buttons.
+            val parked = if (p.driving) View.GONE else View.VISIBLE
+            v.setViewVisibility(R.id.frame_lock, parked)
+            v.setViewVisibility(R.id.frame_unlock, parked)
             if (showDrive) {
-                v.setTextViewText(R.id.speed, speed)
+                v.setTextViewText(R.id.speed, speed ?: "–")
             }
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
             v.setTextColor(R.id.fuel, fuelColor)
