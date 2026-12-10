@@ -11,8 +11,8 @@ android {
         applicationId = "com.sloth.carwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "3.4"
+        versionCode = 27
+        versionName = "3.5"
     }
 
     signingConfigs {

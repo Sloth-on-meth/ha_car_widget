@@ -162,70 +162,36 @@
             android:textSize="10sp" />
     </LinearLayout>
 
-    <!-- Driving: speed, flipping with fuel/range. -->
-    <ViewFlipper
+    <!-- Driving: current speed (fuel/range don't update mid-drive, so they're hidden). -->
+    <LinearLayout
         android:id="@+id/drive_area"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_marginStart="6dp"
         android:layout_marginEnd="10dp"
-        android:autoStart="true"
-        android:flipInterval="4000"
-        android:inAnimation="@anim/flip_in"
-        android:outAnimation="@anim/flip_out"
+        android:gravity="center_vertical|end"
+        android:orientation="vertical"
         android:visibility="gone">
 
-        <LinearLayout
+        <TextView
+            android:id="@+id/speed"
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical|end"
-            android:orientation="vertical">
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:textColor="@color/w_primary"
+            android:textSize="22sp" />
 
-            <TextView
-                android:id="@+id/speed"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:textColor="@color/w_primary"
-                android:textSize="22sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.1"
-                android:text="KM/H"
-                android:textColor="@color/w_on_surface_var"
-                android:textSize="9sp" />
-        </LinearLayout>
-
-        <LinearLayout
+        <TextView
             android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical|end"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/drive_fuel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:textColor="@color/w_on_surface"
-                android:textSize="19sp" />
-
-            <TextView
-                android:id="@+id/drive_range"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:includeFontPadding="false"
-                android:textColor="@color/w_on_surface_var"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </ViewFlipper>
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.1"
+            android:text="KM/H"
+            android:textColor="@color/w_on_surface_var"
+            android:textSize="9sp" />
+    </LinearLayout>
 
         <FrameLayout
             android:layout_width="40dp"

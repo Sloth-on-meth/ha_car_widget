@@ -233,16 +233,13 @@ class CarWidgetProvider : AppWidgetProvider() {
                 pct < 25 -> ORANGE
                 else -> onSurface
             }
-            // While driving: speed, flipping with fuel/range every few seconds.
+            // While driving: just the speed (the car only reports fuel/range when parked).
             val speed = Regex("""(\d+)\s*km/h""").find(p.liveStatus)?.groupValues?.get(1)
             val showDrive = p.driving && speed != null
             v.setViewVisibility(R.id.drive_area, if (showDrive) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.fuel_area, if (showDrive) View.GONE else View.VISIBLE)
             if (showDrive) {
                 v.setTextViewText(R.id.speed, speed)
-                v.setTextViewText(R.id.drive_fuel, p.fuel.ifEmpty { "–" })
-                v.setTextColor(R.id.drive_fuel, fuelColor)
-                v.setTextViewText(R.id.drive_range, p.range)
             }
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
             v.setTextColor(R.id.fuel, fuelColor)
