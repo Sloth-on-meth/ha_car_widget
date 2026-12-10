@@ -79,7 +79,11 @@ object CarRepo {
             else -> ""
         }
         st[p.tripEntity]?.let { Trips.check(ctx, p, it.attrs) }
-        p.driving = st[p.drivingEntity]?.state == "on"
+        // This phone just left the car's Bluetooth: trust that over HA, which lags behind.
+        val justLeft = p.btLeftAt > 0 && System.currentTimeMillis() - p.btLeftAt < Prefs.BT_OVERRIDE_MS
+        // ...and when it just joined, show driving straight away while HA catches up.
+        val justJoined = p.carBtConnected && System.currentTimeMillis() - p.btJoinedAt < Prefs.BT_JOIN_GRACE_MS
+        p.driving = (st[p.drivingEntity]?.state == "on" && !justLeft) || justJoined
         p.liveStatus = st[p.liveEntity]?.state?.takeIf { it !in listOf("unknown", "unavailable") } ?: ""
         p.driveLoc = st[p.driveLocEntity]?.state
             ?.takeIf { p.driving && Regex("""-?\d+(\.\d+)?,-?\d+(\.\d+)?""").matches(it) } ?: ""

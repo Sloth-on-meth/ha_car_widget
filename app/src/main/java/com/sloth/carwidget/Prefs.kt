@@ -109,8 +109,16 @@ class Prefs(context: Context) {
 
     /** Waze travel-time sensor from the driving location to home (driving distance + ETA). */
     var routeEntity: String
-        get() = sp.getString("route_entity", DEFAULT_ROUTE) ?: DEFAULT_ROUTE
+        get() = sp.getString("route_entity", "car_bt_mac", "car_bt_name", DEFAULT_ROUTE) ?: DEFAULT_ROUTE
         set(v) = sp.edit().putString("route_entity", v.trim()).apply()
+
+    /** The car's Bluetooth (MAC and/or name), for instant driving start/stop. */
+    var carBtMac: String
+        get() = sp.getString("car_bt_mac", DEFAULT_BT_MAC) ?: DEFAULT_BT_MAC
+        set(v) = sp.edit().putString("car_bt_mac", v.trim()).apply()
+    var carBtName: String
+        get() = sp.getString("car_bt_name", DEFAULT_BT_NAME) ?: DEFAULT_BT_NAME
+        set(v) = sp.edit().putString("car_bt_name", v.trim()).apply()
 
     var nagEnabled: Boolean
         get() = sp.getBoolean("nag", true)
@@ -224,6 +232,16 @@ class Prefs(context: Context) {
     var routeMin: Float
         get() = sp.getFloat("s_route_min", -1f)
         set(v) = sp.edit().putFloat("s_route_min", v).apply()
+    /** This phone's live Bluetooth link to the car, and when it last dropped (0 = not recently). */
+    var carBtConnected: Boolean
+        get() = sp.getBoolean("s_bt_connected", false)
+        set(v) = sp.edit().putBoolean("s_bt_connected", v).apply()
+    var btJoinedAt: Long
+        get() = sp.getLong("s_bt_joined_at", 0)
+        set(v) = sp.edit().putLong("s_bt_joined_at", v).apply()
+    var btLeftAt: Long
+        get() = sp.getLong("s_bt_left_at", 0)
+        set(v) = sp.edit().putLong("s_bt_left_at", v).apply()
     var liveStatus: String
         get() = sp.getString("s_live", "") ?: ""
         set(v) = sp.edit().putString("s_live", v).apply()
@@ -280,6 +298,11 @@ class Prefs(context: Context) {
         const val DEFAULT_DRIVING = "binary_sensor.sam_driving_phone"
         const val DEFAULT_LIVE = "sensor.yaris_live_status"
         const val DEFAULT_ROUTE = "sensor.waze_yaris_route_home"
+        const val DEFAULT_BT_MAC = "C0:C4:F9:3D:51:23"
+        const val DEFAULT_BT_NAME = "Speedy GonYaris"
+        /** After this phone leaves the car, ignore HA's (laggy) "still driving" for this long. */
+        const val BT_OVERRIDE_MS = 5 * 60_000L
+        const val BT_JOIN_GRACE_MS = 3 * 60_000L
         const val EXPORT_TYPE = "ha-car-widget-config"
         val SETTING_KEYS = setOf(
             "base_url", "token", "lock_entity", "fuel_entity", "range_entity", "tracker_entity",
