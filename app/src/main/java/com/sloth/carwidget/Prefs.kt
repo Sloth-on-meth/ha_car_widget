@@ -109,7 +109,7 @@ class Prefs(context: Context) {
 
     /** Waze travel-time sensor from the driving location to home (driving distance + ETA). */
     var routeEntity: String
-        get() = sp.getString("route_entity", "car_bt_mac", "car_bt_name", DEFAULT_ROUTE) ?: DEFAULT_ROUTE
+        get() = sp.getString("route_entity", DEFAULT_ROUTE) ?: DEFAULT_ROUTE
         set(v) = sp.edit().putString("route_entity", v.trim()).apply()
 
     /** The car's Bluetooth (MAC and/or name), for instant driving start/stop. */
@@ -307,7 +307,7 @@ class Prefs(context: Context) {
         val SETTING_KEYS = setOf(
             "base_url", "token", "lock_entity", "fuel_entity", "range_entity", "tracker_entity",
             "odometer_entity", "door_entity", "warning_entity", "health_entity", "driving_entity",
-            "live_entity", "drive_loc_entity", "route_entity", "trip_entity", "alert_entities",
+            "live_entity", "drive_loc_entity", "route_entity", "car_bt_mac", "car_bt_name", "trip_entity", "alert_entities",
             "confirm_unlock", "mobile_data", "sound", "vibrate", "trip_notify", "nag", "nag_minutes",
         )
         const val DEFAULT_DRIVE_LOC = "sensor.yaris_driving_location"
