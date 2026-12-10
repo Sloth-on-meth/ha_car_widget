@@ -191,6 +191,27 @@ class Prefs(context: Context) {
     var burstUntil: Long
         get() = sp.getLong("s_burst_until", 0)
         set(v) = sp.edit().putLong("s_burst_until", v).apply()
+    /** Home zone position, for "x km from home" while driving. */
+    var homeLat: String
+        get() = sp.getString("s_home_lat", "") ?: ""
+        set(v) = sp.edit().putString("s_home_lat", v).apply()
+    var homeLon: String
+        get() = sp.getString("s_home_lon", "") ?: ""
+        set(v) = sp.edit().putString("s_home_lon", v).apply()
+    /** Town the car is driving through, and where it was looked up. */
+    var driveTown: String
+        get() = sp.getString("s_drive_town", "") ?: ""
+        set(v) = sp.edit().putString("s_drive_town", v).apply()
+    var driveTownAt: String
+        get() = sp.getString("s_drive_town_at", "") ?: ""
+        set(v) = sp.edit().putString("s_drive_town_at", v).apply()
+    /** Distance from home in metres (-1 unknown) and whether it's shrinking. */
+    var homeDist: Int
+        get() = sp.getInt("s_home_dist", -1)
+        set(v) = sp.edit().putInt("s_home_dist", v).apply()
+    var headingHome: Boolean
+        get() = sp.getBoolean("s_heading_home", false)
+        set(v) = sp.edit().putBoolean("s_heading_home", v).apply()
     var liveStatus: String
         get() = sp.getString("s_live", "") ?: ""
         set(v) = sp.edit().putString("s_live", v).apply()

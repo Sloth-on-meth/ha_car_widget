@@ -128,6 +128,16 @@ class CarWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
+        /** "↓ 14 km from home" (↓ = getting closer), "Almost home", or "" if unknown. */
+        private fun homeText(metres: Int, closing: Boolean): String = when {
+            metres < 0 -> ""
+            metres < 400 -> "Almost home"
+            else -> {
+                val dist = if (metres < 10_000) "%.1f km".format(metres / 1000.0) else "${metres / 1000} km"
+                (if (closing) "↓ " else "") + "$dist from home"
+            }
+        }
+
         private fun spinner(v: RemoteViews, btn: Int, prog: Int, on: Boolean) {
             v.setViewVisibility(prog, if (on) View.VISIBLE else View.GONE)
             v.setInt(btn, "setImageAlpha", if (on) 0 else 255)
@@ -244,6 +254,11 @@ class CarWidgetProvider : AppWidgetProvider() {
             v.setViewVisibility(R.id.frame_unlock, parked)
             if (showDrive) {
                 v.setTextViewText(R.id.speed, speed ?: "–")
+                v.setTextViewText(R.id.drive_town, p.driveTown)
+                v.setViewVisibility(R.id.drive_town, if (p.driveTown.isEmpty()) View.GONE else View.VISIBLE)
+                val home = homeText(p.homeDist, p.headingHome)
+                v.setTextViewText(R.id.drive_home, home)
+                v.setViewVisibility(R.id.drive_home, if (home.isEmpty()) View.GONE else View.VISIBLE)
             }
             v.setTextViewText(R.id.fuel, p.fuel.ifEmpty { "–" })
             v.setTextColor(R.id.fuel, fuelColor)

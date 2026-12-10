@@ -47,7 +47,7 @@ object CarRepo {
 
     private fun allIds(p: Prefs) = listOf(
         p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
-        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity, p.driveLocEntity,
+        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity, p.driveLocEntity, "zone.home",
     ) + p.alertEntities
 
     private fun apply(ctx: Context, p: Prefs, c: HaClient, st: Map<String, HaClient.EntityState>) {
@@ -83,8 +83,47 @@ object CarRepo {
         p.liveStatus = st[p.liveEntity]?.state?.takeIf { it !in listOf("unknown", "unavailable") } ?: ""
         p.driveLoc = st[p.driveLocEntity]?.state
             ?.takeIf { p.driving && Regex("""-?\d+(\.\d+)?,-?\d+(\.\d+)?""").matches(it) } ?: ""
+        st["zone.home"]?.let {
+            val la = it.attrs.optDouble("latitude", Double.NaN)
+            val lo = it.attrs.optDouble("longitude", Double.NaN)
+            if (!la.isNaN() && !lo.isNaN()) { p.homeLat = la.toString(); p.homeLon = lo.toString() }
+        }
+        updateDriveInfo(ctx, p)
         checkUnlockedNag(ctx, p, p.driving)
         p.updatedAt = System.currentTimeMillis()
+    }
+
+    /** Town + distance from home for the driving view; forgets it all once parked. */
+    private fun updateDriveInfo(ctx: Context, p: Prefs) {
+        val here = p.driveLoc.split(",").mapNotNull { it.toDoubleOrNull() }
+        if (!p.driving || here.size != 2) {
+            if (!p.driving) { p.driveTown = ""; p.driveTownAt = ""; p.homeDist = -1; p.headingHome = false }
+            return
+        }
+        val (la, lo) = here
+        val hla = p.homeLat.toDoubleOrNull()
+        val hlo = p.homeLon.toDoubleOrNull()
+        if (hla != null && hlo != null) {
+            val d = distance(la, lo, hla, hlo).toInt()
+            val prev = p.homeDist
+            // Only flip the trend on a real change, so GPS jitter doesn't make it flicker.
+            if (prev >= 0 && kotlin.math.abs(d - prev) > 150) p.headingHome = d < prev
+            if (prev < 0 || kotlin.math.abs(d - prev) > 150) p.homeDist = d
+        }
+        // Look the town up again only after moving ~500 m (geocoding is a network call).
+        val at = p.driveTownAt.split(",").mapNotNull { it.toDoubleOrNull() }
+        if (p.driveTown.isEmpty() || at.size != 2 || distance(la, lo, at[0], at[1]) > 500) {
+            Trips.townName(ctx, la, lo)?.let { p.driveTown = it; p.driveTownAt = "$la,$lo" }
+        }
+    }
+
+    private fun distance(la1: Double, lo1: Double, la2: Double, lo2: Double): Double {
+        val r = 6_371_000.0
+        val dLa = Math.toRadians(la2 - la1)
+        val dLo = Math.toRadians(lo2 - lo1)
+        val a = Math.sin(dLa / 2).let { it * it } +
+            Math.cos(Math.toRadians(la1)) * Math.cos(Math.toRadians(la2)) * Math.sin(dLo / 2).let { it * it }
+        return 2 * r * Math.asin(Math.sqrt(a))
     }
 
     // ---------------------------------------------------------------- commands

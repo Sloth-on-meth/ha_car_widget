@@ -74,10 +74,19 @@ object Trips {
 
     /** "Kerkstraat, Leiden" via the phone's geocoder; null if unavailable. */
     @Suppress("DEPRECATION")
-    private fun placeName(context: Context, lat: Double, lon: Double): String? = runCatching {
+    internal fun placeName(context: Context, lat: Double, lon: Double): String? = runCatching {
         if (!Geocoder.isPresent()) return null
         val a = Geocoder(context, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
             ?: return null
         listOfNotNull(a.thoroughfare, a.locality).joinToString(", ").ifEmpty { null }
+    }.getOrNull()
+
+    /** Town (or region, on open road) for the live driving location. */
+    @Suppress("DEPRECATION")
+    internal fun townName(context: Context, lat: Double, lon: Double): String? = runCatching {
+        if (!Geocoder.isPresent()) return null
+        val a = Geocoder(context, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
+            ?: return null
+        (a.locality ?: a.subLocality ?: a.subAdminArea ?: a.adminArea)?.ifEmpty { null }
     }.getOrNull()
 }
