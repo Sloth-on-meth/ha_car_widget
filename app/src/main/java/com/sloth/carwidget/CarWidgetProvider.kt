@@ -128,13 +128,23 @@ class CarWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
-        /** "↓ 14 km from home" (↓ = getting closer), "Almost home", or "" if unknown. */
+        /** "18 km home · 16:54" from the Waze route (road distance + ETA), or null if unknown. */
+        private fun routeText(km: Float, minutes: Float): String? {
+            if (km < 0 || minutes < 0) return null
+            if (km < 0.4f) return "Almost home"
+            val dist = if (km < 10) "%.1f km".format(km) else "${km.toInt()} km"
+            val eta = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                .format(java.util.Date(System.currentTimeMillis() + (minutes * 60_000).toLong()))
+            return "$dist home · $eta"
+        }
+
+        /** Straight-line fallback: "≈ 14 km from home" (↓ = getting closer), "Almost home", or "" if unknown. */
         private fun homeText(metres: Int, closing: Boolean): String = when {
             metres < 0 -> ""
             metres < 400 -> "Almost home"
             else -> {
                 val dist = if (metres < 10_000) "%.1f km".format(metres / 1000.0) else "${metres / 1000} km"
-                (if (closing) "↓ " else "") + "$dist from home"
+                (if (closing) "↓ " else "") + "≈ $dist from home"
             }
         }
 
@@ -260,7 +270,7 @@ class CarWidgetProvider : AppWidgetProvider() {
                 v.setTextViewText(R.id.speed, speed ?: "–")
                 v.setTextViewText(R.id.drive_town, p.driveTown)
                 v.setViewVisibility(R.id.drive_town, if (p.driveTown.isEmpty()) View.GONE else View.VISIBLE)
-                val home = homeText(p.homeDist, p.headingHome)
+                val home = routeText(p.routeKm, p.routeMin) ?: homeText(p.homeDist, p.headingHome)
                 v.setTextViewText(R.id.drive_home, home)
                 v.setViewVisibility(R.id.drive_home, if (home.isEmpty()) View.GONE else View.VISIBLE)
             }

@@ -107,6 +107,11 @@ class Prefs(context: Context) {
         get() = sp.getString("drive_loc_entity", DEFAULT_DRIVE_LOC) ?: DEFAULT_DRIVE_LOC
         set(v) = sp.edit().putString("drive_loc_entity", v.trim()).apply()
 
+    /** Waze travel-time sensor from the driving location to home (driving distance + ETA). */
+    var routeEntity: String
+        get() = sp.getString("route_entity", DEFAULT_ROUTE) ?: DEFAULT_ROUTE
+        set(v) = sp.edit().putString("route_entity", v.trim()).apply()
+
     var nagEnabled: Boolean
         get() = sp.getBoolean("nag", true)
         set(v) = sp.edit().putBoolean("nag", v).apply()
@@ -212,6 +217,13 @@ class Prefs(context: Context) {
     var headingHome: Boolean
         get() = sp.getBoolean("s_heading_home", false)
         set(v) = sp.edit().putBoolean("s_heading_home", v).apply()
+    /** Driving distance (km) and minutes to home from the route sensor; -1 = unknown. */
+    var routeKm: Float
+        get() = sp.getFloat("s_route_km", -1f)
+        set(v) = sp.edit().putFloat("s_route_km", v).apply()
+    var routeMin: Float
+        get() = sp.getFloat("s_route_min", -1f)
+        set(v) = sp.edit().putFloat("s_route_min", v).apply()
     var liveStatus: String
         get() = sp.getString("s_live", "") ?: ""
         set(v) = sp.edit().putString("s_live", v).apply()
@@ -267,11 +279,12 @@ class Prefs(context: Context) {
         const val OLD_DRIVING = "binary_sensor.${CAR}_driving"
         const val DEFAULT_DRIVING = "binary_sensor.sam_driving_phone"
         const val DEFAULT_LIVE = "sensor.yaris_live_status"
+        const val DEFAULT_ROUTE = "sensor.waze_yaris_route_home"
         const val EXPORT_TYPE = "ha-car-widget-config"
         val SETTING_KEYS = setOf(
             "base_url", "token", "lock_entity", "fuel_entity", "range_entity", "tracker_entity",
             "odometer_entity", "door_entity", "warning_entity", "health_entity", "driving_entity",
-            "live_entity", "drive_loc_entity", "trip_entity", "alert_entities",
+            "live_entity", "drive_loc_entity", "route_entity", "trip_entity", "alert_entities",
             "confirm_unlock", "mobile_data", "sound", "vibrate", "trip_notify", "nag", "nag_minutes",
         )
         const val DEFAULT_DRIVE_LOC = "sensor.yaris_driving_location"

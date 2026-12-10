@@ -47,7 +47,7 @@ object CarRepo {
 
     private fun allIds(p: Prefs) = listOf(
         p.lockEntity, p.fuelEntity, p.rangeEntity, p.odometerEntity, p.trackerEntity,
-        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity, p.driveLocEntity, "zone.home",
+        p.warningEntity, p.healthEntity, p.drivingEntity, p.tripEntity, p.liveEntity, p.driveLocEntity, p.routeEntity, "zone.home",
     ) + p.alertEntities
 
     private fun apply(ctx: Context, p: Prefs, c: HaClient, st: Map<String, HaClient.EntityState>) {
@@ -88,6 +88,9 @@ object CarRepo {
             val lo = it.attrs.optDouble("longitude", Double.NaN)
             if (!la.isNaN() && !lo.isNaN()) { p.homeLat = la.toString(); p.homeLon = lo.toString() }
         }
+        val route = st[p.routeEntity]?.takeIf { p.driving }
+        p.routeMin = route?.state?.toFloatOrNull() ?: -1f
+        p.routeKm = route?.attrs?.optDouble("distance", -1.0)?.toFloat()?.takeIf { p.routeMin >= 0 } ?: -1f
         updateDriveInfo(ctx, p)
         checkUnlockedNag(ctx, p, p.driving)
         p.updatedAt = System.currentTimeMillis()

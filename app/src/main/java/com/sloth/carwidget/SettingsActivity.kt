@@ -46,6 +46,7 @@ class SettingsActivity : Activity() {
         val driving = findViewById<EditText>(R.id.driving_entity)
         val live = findViewById<EditText>(R.id.live_entity)
         val driveLoc = findViewById<EditText>(R.id.drive_loc_entity)
+        val route = findViewById<EditText>(R.id.route_entity)
         val nag = findViewById<CheckBox>(R.id.nag)
         val nagMinutes = findViewById<EditText>(R.id.nag_minutes)
         val mobile = findViewById<CheckBox>(R.id.mobile_data)
@@ -72,6 +73,7 @@ class SettingsActivity : Activity() {
         driving.setText(prefs.drivingEntity)
         live.setText(prefs.liveEntity)
         driveLoc.setText(prefs.driveLocEntity)
+        route.setText(prefs.routeEntity)
         nag.isChecked = prefs.nagEnabled
         nagMinutes.setText(prefs.nagMinutes.toString())
         vibrate.isChecked = prefs.vibrate
@@ -96,6 +98,7 @@ class SettingsActivity : Activity() {
             prefs.drivingEntity = driving.text.toString()
             prefs.liveEntity = live.text.toString()
             prefs.driveLocEntity = driveLoc.text.toString()
+            prefs.routeEntity = route.text.toString()
             prefs.nagEnabled = nag.isChecked
             prefs.nagMinutes = nagMinutes.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 10
             prefs.vibrate = vibrate.isChecked

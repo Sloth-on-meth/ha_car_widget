@@ -172,7 +172,7 @@ class HaClient(
     companion object {
         /** Renders {entity_id: {s: state, a: {few attrs}, lc: last_changed}} as JSON. */
         private val BULK_TEMPLATE = """
-            {%- set keys = ["unit_of_measurement","latitude","longitude","entity_picture"] -%}
+            {%- set keys = ["unit_of_measurement","latitude","longitude","entity_picture","distance","duration"] -%}
             {%- set ns = namespace(out={}) -%}
             {%- for e in __IDS__ -%}{%- set s = states[e] -%}{%- if s -%}
               {%- set a = namespace(d={}) -%}
